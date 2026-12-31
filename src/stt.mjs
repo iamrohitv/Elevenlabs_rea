@@ -3,13 +3,18 @@ import { rm } from "node:fs/promises";
 import ffmpegPath from "ffmpeg-static";
 import { pipeline, Tensor } from "@huggingface/transformers";
 import { buildSrt, buildTxt } from "./srt.mjs";
+import { polishHindiText } from "./hindi.mjs";
 
 const SAMPLE_RATE = 16000;
 const DETECT_SECONDS = 30;
 const MODEL_ID = process.env.REA_STT_MODEL || "Xenova/whisper-small";
 const DETECT_MODEL_ID = process.env.REA_STT_DETECT_MODEL || "Xenova/whisper-tiny";
+const HINDI_MODEL_ID = process.env.REA_STT_HINDI_MODEL || "onnx-community/whisper-hindi-small-ONNX";
+/** The Hindi fine-tune ships no language map. Whisper multilingual token ids are fixed. */
+const HINDI_LANG_IDS = { "<|hi|>": 50276, "<|en|>": 50259 };
 let transcriberPromise;
 let detectorPromise;
+let hindiPromise;
 
 const getTranscriber = () => {
   transcriberPromise ??= pipeline("automatic-speech-recognition", MODEL_ID, {
@@ -25,6 +30,28 @@ const getDetector = () => {
     dtype: "q8",
   });
   return detectorPromise;
+};
+
+/** Load the Hindi fine-tuned Whisper small model and add its missing language map. */
+const getHindiTranscriber = () => {
+  hindiPromise ??= pipeline("automatic-speech-recognition", HINDI_MODEL_ID, {
+    dtype: "q8",
+  })
+    .then((transcriber) => {
+      const config = transcriber.model?.generation_config;
+      if (config && !config.lang_to_id) {
+        config.is_multilingual = true;
+        config.lang_to_id = { ...HINDI_LANG_IDS };
+        config.task_to_id ??= { transcribe: 50359, translate: 50358 };
+        config.no_timestamps_token_id ??= 50363;
+      }
+      return transcriber;
+    })
+    .catch((error) => {
+      hindiPromise = undefined;
+      throw error;
+    });
+  return hindiPromise;
 };
 
 /** Decode any audio/video file to 16 kHz mono float samples with ffmpeg. */
@@ -133,13 +160,100 @@ async function detectLanguage(samples, detector) {
       const score = scores[id];
       if (score > bestScore) {
         bestScore = score;
-        best = token.replace(/^<\||\|>$/g, "");
+        best = token.replace(/^<\|?|\|>$/g, "");
       }
     }
   }
   for (const value of Object.values(output ?? {})) value?.dispose?.();
   logits?.dispose?.();
   return best;
+}
+
+/**
+ * Find speech ranges separated by silence. Small chunks keep the Hindi
+ * fine-tuned model from stopping after the first sentence at a pause.
+ * @param {Float32Array} samples
+ * @returns {Array<{start: number, end: number}>} sample indexes
+ */
+function speechRanges(samples, { frameMs = 20, minSilence = 0.35 } = {}) {
+  const frame = Math.round((SAMPLE_RATE * frameMs) / 1000);
+  const frameCount = Math.ceil(samples.length / frame);
+  const rms = new Float32Array(frameCount);
+  let peak = 0;
+  for (let f = 0; f < frameCount; f += 1) {
+    const from = f * frame;
+    const to = Math.min(from + frame, samples.length);
+    let sum = 0;
+    for (let i = from; i < to; i += 1) sum += samples[i] * samples[i];
+    const value = Math.sqrt(sum / Math.max(1, to - from));
+    rms[f] = value;
+    if (value > peak) peak = value;
+  }
+  const threshold = Math.max(peak * 0.05, 0.001);
+  const ranges = [];
+  let start = -1;
+  let lastSpeech = -1;
+  for (let f = 0; f < frameCount; f += 1) {
+    if (rms[f] >= threshold) {
+      if (start === -1) start = f;
+      lastSpeech = f + 1;
+    } else if (start !== -1 && (f - lastSpeech) * frameMs >= minSilence * 1000) {
+      ranges.push({ start: start * frame, end: Math.min(samples.length, lastSpeech * frame) });
+      start = -1;
+      lastSpeech = -1;
+    }
+  }
+  if (start !== -1) ranges.push({ start: start * frame, end: Math.min(samples.length, lastSpeech * frame) });
+  if (ranges.length === 0) return [{ start: 0, end: samples.length }];
+  return ranges;
+}
+
+/**
+ * Transcribe with the Hindi fine-tuned model, one speech range at a time.
+ * Text gets Devanagari punctuation; timings stay on the real speech bounds.
+ * @param {Float32Array} samples
+ * @returns {Promise<{text: string, segments: Array<{text: string, start: number, end: number}>, model: string}>}
+ */
+async function transcribeHindi(samples) {
+  const transcriber = await getHindiTranscriber();
+  const ranges = speechRanges(samples);
+  const pad = Math.round(0.15 * SAMPLE_RATE);
+  const segments = [];
+  for (const range of ranges) {
+    const clipStart = Math.max(0, range.start - pad);
+    const clipEnd = Math.min(samples.length, range.end + pad);
+    const clip = samples.subarray(clipStart, clipEnd);
+    const clipDuration = clip.length / SAMPLE_RATE;
+    const result = await transcriber(clip, {
+      return_timestamps: true,
+      language: "hi",
+      task: "transcribe",
+      ...(clipDuration > 25 ? { chunk_length_s: 30, stride_length_s: 5 } : {}),
+    });
+    const offset = clipStart / SAMPLE_RATE;
+    const start = range.start / SAMPLE_RATE;
+    const end = range.end / SAMPLE_RATE;
+    const raw = Array.isArray(result?.chunks)
+      ? result.chunks.filter((chunk) => String(chunk?.text ?? "").trim() !== "")
+      : [];
+    if (raw.length <= 1) {
+      const text = polishHindiText(result?.text ?? raw[0]?.text ?? "");
+      if (text) segments.push({ text, start, end });
+      continue;
+    }
+    raw.forEach((chunk, index) => {
+      const text = polishHindiText(chunk.text);
+      if (!text) return;
+      const cueStart = Math.max(start, offset + Number(chunk.timestamp?.[0] ?? 0));
+      let cueEnd = chunk.timestamp?.[1] == null ? null : offset + Number(chunk.timestamp[1]);
+      const nextStart = raw[index + 1]?.timestamp?.[0];
+      if (cueEnd === null || !Number.isFinite(cueEnd)) {
+        cueEnd = nextStart != null && Number.isFinite(Number(nextStart)) ? offset + Number(nextStart) : end;
+      }
+      segments.push({ text, start: cueStart, end: Math.min(end, Math.max(cueStart + 0.2, cueEnd)) });
+    });
+  }
+  return { text: segments.map((segment) => segment.text).join(" "), segments, model: HINDI_MODEL_ID };
 }
 
 /**
@@ -151,34 +265,65 @@ async function detectLanguage(samples, detector) {
 export async function transcribeFile(filePath, options = {}) {
   const samples = await decodeToSamples(filePath);
   const duration = samples.length / SAMPLE_RATE;
-  const transcriber = await getTranscriber();
-  const isMultilingual = Boolean(transcriber.model?.generation_config?.is_multilingual);
-  const requested = options.language && options.language !== "auto" ? String(options.language).toLowerCase() : undefined;
+  const requested =
+    options.language && options.language !== "auto" ? String(options.language).toLowerCase() : undefined;
   let language = requested;
   let languageAuto = false;
   if (!language) {
-    if (isMultilingual) {
-      language = await detectLanguage(samples, await getDetector());
+    const detector = await getDetector();
+    const detectorMultilingual = Boolean(detector.model?.generation_config?.is_multilingual);
+    if (detectorMultilingual) {
+      language = await detectLanguage(samples, detector);
       languageAuto = true;
     } else {
       language = "en";
     }
   }
-  const result = await transcriber(samples, {
-    return_timestamps: true,
-    chunk_length_s: 30,
-    stride_length_s: 5,
-    ...(isMultilingual && language ? { language, task: "transcribe" } : {}),
-  });
-  const segments = normalizeChunks(result, duration);
-  const text = String(result?.text ?? segments.map((segment) => segment.text).join(" ")).trim();
+
+  let text;
+  let segments;
+  let model;
+  if (language === "hi") {
+    try {
+      const outcome = await transcribeHindi(samples);
+      text = outcome.text;
+      segments = outcome.segments;
+      model = outcome.model;
+    } catch (error) {
+      console.warn("[stt] Hindi model failed, using default model:", error?.message || error);
+      const transcriber = await getTranscriber();
+      const isMultilingual = Boolean(transcriber.model?.generation_config?.is_multilingual);
+      const result = await transcriber(samples, {
+        return_timestamps: true,
+        chunk_length_s: 30,
+        stride_length_s: 5,
+        ...(isMultilingual ? { language, task: "transcribe" } : {}),
+      });
+      text = String(result?.text ?? "").trim();
+      segments = normalizeChunks(result, duration);
+      model = MODEL_ID;
+    }
+  } else {
+    const transcriber = await getTranscriber();
+    const isMultilingual = Boolean(transcriber.model?.generation_config?.is_multilingual);
+    const result = await transcriber(samples, {
+      return_timestamps: true,
+      chunk_length_s: 30,
+      stride_length_s: 5,
+      ...(isMultilingual ? { language, task: "transcribe" } : {}),
+    });
+    text = String(result?.text ?? "").trim();
+    segments = normalizeChunks(result, duration);
+    model = MODEL_ID;
+  }
+
   return {
     text,
     txt: buildTxt(text),
     srt: buildSrt(segments),
     segments,
     duration,
-    model: MODEL_ID,
+    model,
     language,
     languageAuto,
   };
@@ -193,4 +338,4 @@ export async function transcribeTempFile(filePath, options = {}) {
   }
 }
 
-export { MODEL_ID as STT_MODEL, DETECT_MODEL_ID as STT_DETECT_MODEL };
+export { MODEL_ID as STT_MODEL, DETECT_MODEL_ID as STT_DETECT_MODEL, HINDI_MODEL_ID as STT_HINDI_MODEL };
