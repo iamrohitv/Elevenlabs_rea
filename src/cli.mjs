@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
-import { listVoices, synthesize, autoTagText, DEFAULT_VOICE } from "./tts.mjs";
+import { listVoices, synthesize, autoTagText, resolveVoice, DEFAULT_VOICE } from "./tts.mjs";
 import { transcribeFile } from "./stt.mjs";
 
 const args = process.argv.slice(2);
@@ -23,7 +23,7 @@ const hasFlag = (name) => {
 
 const usage = `Usage:
   node src/cli.mjs voices [--json]
-  node src/cli.mjs tts "text" [--voice ${DEFAULT_VOICE}] [--rate +0%] [--pitch +0Hz] [--volume +0%] [--auto-tag] [--out out.mp3]
+  node src/cli.mjs tts "text" [--voice auto|${DEFAULT_VOICE}] [--rate +0%] [--pitch +0Hz] [--volume +0%] [--auto-tag] [--out out.mp3]
   node src/cli.mjs stt <audio-file> [--language auto|<code>] [--out prefix]
 
 Examples:
@@ -50,17 +50,19 @@ try {
     }
   } else if (command === "tts") {
     const text = rest.find((value) => !value.startsWith("--") && !value.startsWith("+"));
-    const voice = takeFlag("--voice", DEFAULT_VOICE);
+    const voice = takeFlag("--voice", "auto");
     const rate = takeFlag("--rate", "+0%");
     const pitch = takeFlag("--pitch", "+0Hz");
     const volume = takeFlag("--volume", "+0%");
     const autoTag = hasFlag("--auto-tag");
     const out = takeFlag("--out", "speech.mp3");
     if (!text) throw new Error('Text is required: node src/cli.mjs tts "your text"');
-    const audio = await synthesize(text, { voice, rate, pitch, volume, autoTag });
+    const resolved = await resolveVoice(text, { voice });
+    const audio = await synthesize(text, { voice: resolved.voice, rate, pitch, volume, autoTag });
     await writeFile(out, audio);
     if (autoTag) console.log(`Tagged text: ${autoTagText(text).tagged}`);
-    console.log(`Saved ${out} (${audio.length} bytes, voice ${voice})`);
+    const autoNote = resolved.auto ? `, language ${resolved.language} auto-detected` : "";
+    console.log(`Saved ${out} (${audio.length} bytes, voice ${resolved.voice}${autoNote})`);
   } else if (command === "stt") {
     const file = rest.find((value) => !value.startsWith("--"));
     const language = takeFlag("--language", "auto");

@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { listVoices, synthesize, DEFAULT_VOICE, autoTagText } from "./tts.mjs";
+import { listVoices, synthesize, resolveVoice, DEFAULT_VOICE, autoTagText } from "./tts.mjs";
 import { transcribeTempFile, STT_MODEL, STT_HINDI_MODEL } from "./stt.mjs";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
@@ -106,9 +106,13 @@ const handleTts = async (req, res) => {
     sendJson(res, 400, { error: `Text is too long. Limit is ${MAX_TTS_TEXT} characters.` });
     return;
   }
-  const voice = typeof payload.voice === "string" && payload.voice ? payload.voice : DEFAULT_VOICE;
+  const requestedVoice =
+    typeof payload.voice === "string" && payload.voice.trim() ? payload.voice.trim() : "auto";
+  const voices = requestedVoice === "auto" ? await getVoices().catch(() => []) : undefined;
+  const resolved = await resolveVoice(text, { voice: requestedVoice, voices });
   const audio = await synthesize(text, {
-    voice,
+    voice: resolved.voice,
+    voices,
     rate: payload.rate,
     pitch: payload.pitch,
     volume: payload.volume,
@@ -119,7 +123,9 @@ const handleTts = async (req, res) => {
     "content-length": audio.length,
     "content-disposition": 'inline; filename="speech.mp3"',
     "cache-control": "no-store",
-    "x-voice": voice,
+    "x-voice": resolved.voice,
+    "x-language": resolved.language,
+    "x-voice-auto": String(resolved.auto),
   });
   res.end(audio);
 };
@@ -143,6 +149,29 @@ const handleTag = async (req, res) => {
     return;
   }
   sendJson(res, 200, autoTagText(text));
+};
+
+const handleDetect = async (req, res) => {
+  const raw = await readBody(req, MAX_JSON_BYTES);
+  let payload;
+  try {
+    payload = JSON.parse(raw.toString("utf8") || "{}");
+  } catch {
+    sendJson(res, 400, { error: "Request body must be valid JSON." });
+    return;
+  }
+  const text = typeof payload.text === "string" ? payload.text.trim() : "";
+  if (!text) {
+    sendJson(res, 400, { error: "Text is required." });
+    return;
+  }
+  if (text.length > MAX_TTS_TEXT) {
+    sendJson(res, 400, { error: `Text is too long. Limit is ${MAX_TTS_TEXT} characters.` });
+    return;
+  }
+  const voices = await getVoices().catch(() => []);
+  const resolved = await resolveVoice(text, { voice: "auto", voices });
+  sendJson(res, 200, { language: resolved.language, voice: resolved.voice });
 };
 
 const handleStt = async (req, res) => {
@@ -197,6 +226,10 @@ const server = createServer(async (req, res) => {
     }
     if (req.method === "POST" && url.pathname === "/api/tag") {
       await handleTag(req, res);
+      return;
+    }
+    if (req.method === "POST" && url.pathname === "/api/detect") {
+      await handleDetect(req, res);
       return;
     }
     if (req.method === "POST" && url.pathname === "/api/stt") {
