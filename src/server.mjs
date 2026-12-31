@@ -1,0 +1,193 @@
+import { createServer } from "node:http";
+import { readFile, writeFile, stat } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { tmpdir } from "node:os";
+import { extname, join, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+import { listVoices, synthesize, DEFAULT_VOICE } from "./tts.mjs";
+import { transcribeTempFile } from "./stt.mjs";
+
+const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
+const PUBLIC_DIR = join(ROOT, "public");
+const HOST = process.env.HOST || "127.0.0.1";
+const PORT = Number(process.env.PORT || 5173);
+const MAX_TTS_TEXT = 5000;
+const MAX_JSON_BYTES = 64 * 1024;
+const MAX_AUDIO_BYTES = 100 * 1024 * 1024;
+
+const MIME = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".ico": "image/x-icon",
+  ".mp3": "audio/mpeg",
+  ".wav": "audio/wav",
+};
+
+const sendJson = (res, status, body) => {
+  const data = Buffer.from(JSON.stringify(body));
+  res.writeHead(status, {
+    "content-type": "application/json; charset=utf-8",
+    "content-length": data.length,
+    "cache-control": "no-store",
+  });
+  res.end(data);
+};
+
+const readBody = (req, limit) =>
+  new Promise((resolveBody, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on("data", (chunk) => {
+      size += chunk.length;
+      if (size > limit) {
+        reject(Object.assign(new Error("Request body is too large."), { status: 413 }));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", () => resolveBody(Buffer.concat(chunks)));
+    req.on("error", reject);
+  });
+
+let voicesCache;
+
+const getVoices = async () => {
+  voicesCache ??= await listVoices().catch((error) => {
+    voicesCache = undefined;
+    throw error;
+  });
+  return voicesCache;
+};
+
+const serveStatic = async (req, res, pathname) => {
+  let relative = decodeURIComponent(pathname);
+  if (relative === "/" || relative === "") relative = "/index.html";
+  const filePath = resolve(PUBLIC_DIR, "." + relative);
+  if (filePath !== PUBLIC_DIR && !filePath.startsWith(PUBLIC_DIR + sep)) {
+    sendJson(res, 403, { error: "Forbidden" });
+    return;
+  }
+  try {
+    const info = await stat(filePath);
+    if (!info.isFile()) throw new Error("not a file");
+    const data = await readFile(filePath);
+    res.writeHead(200, {
+      "content-type": MIME[extname(filePath).toLowerCase()] || "application/octet-stream",
+      "content-length": data.length,
+      "cache-control": "no-cache",
+    });
+    res.end(req.method === "HEAD" ? undefined : data);
+  } catch {
+    sendJson(res, 404, { error: "Not found" });
+  }
+};
+
+const handleTts = async (req, res) => {
+  const raw = await readBody(req, MAX_JSON_BYTES);
+  let payload;
+  try {
+    payload = JSON.parse(raw.toString("utf8") || "{}");
+  } catch {
+    sendJson(res, 400, { error: "Request body must be valid JSON." });
+    return;
+  }
+  const text = typeof payload.text === "string" ? payload.text.trim() : "";
+  if (!text) {
+    sendJson(res, 400, { error: "Text is required." });
+    return;
+  }
+  if (text.length > MAX_TTS_TEXT) {
+    sendJson(res, 400, { error: `Text is too long. Limit is ${MAX_TTS_TEXT} characters.` });
+    return;
+  }
+  const voice = typeof payload.voice === "string" && payload.voice ? payload.voice : DEFAULT_VOICE;
+  const audio = await synthesize(text, {
+    voice,
+    rate: payload.rate,
+    pitch: payload.pitch,
+    volume: payload.volume,
+  });
+  res.writeHead(200, {
+    "content-type": "audio/mpeg",
+    "content-length": audio.length,
+    "content-disposition": 'inline; filename="speech.mp3"',
+    "cache-control": "no-store",
+    "x-voice": voice,
+  });
+  res.end(audio);
+};
+
+const handleStt = async (req, res) => {
+  const contentType = req.headers["content-type"] || "application/octet-stream";
+  if (contentType.startsWith("application/json")) {
+    sendJson(res, 415, { error: "Send the audio file as the raw request body." });
+    return;
+  }
+  const audio = await readBody(req, MAX_AUDIO_BYTES);
+  if (audio.length === 0) {
+    sendJson(res, 400, { error: "Audio body is empty." });
+    return;
+  }
+  const url = new URL(req.url, "http://localhost");
+  const language = url.searchParams.get("language") || "en";
+  const tempFile = join(tmpdir(), `rea-stt-${randomUUID()}.audio`);
+  await writeFile(tempFile, audio);
+  const result = await transcribeTempFile(tempFile, { language });
+  sendJson(res, 200, {
+    text: result.text,
+    txt: result.txt,
+    srt: result.srt,
+    segments: result.segments,
+    duration: result.duration,
+    model: result.model,
+    language,
+  });
+};
+
+const server = createServer(async (req, res) => {
+  const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
+  try {
+    if (req.method === "GET" && url.pathname === "/api/health") {
+      sendJson(res, 200, { ok: true, name: "elevenlabs-rea", tts: "msedge-tts", stt: process.env.REA_STT_MODEL || "Xenova/whisper-tiny" });
+      return;
+    }
+    if (req.method === "GET" && url.pathname === "/api/voices") {
+      const voices = await getVoices();
+      sendJson(res, 200, { default: DEFAULT_VOICE, count: voices.length, voices });
+      return;
+    }
+    if (req.method === "POST" && url.pathname === "/api/tts") {
+      await handleTts(req, res);
+      return;
+    }
+    if (req.method === "POST" && url.pathname === "/api/stt") {
+      await handleStt(req, res);
+      return;
+    }
+    if (req.method === "GET" || req.method === "HEAD") {
+      await serveStatic(req, res, url.pathname);
+      return;
+    }
+    sendJson(res, 405, { error: "Method not allowed" });
+  } catch (error) {
+    const status = Number(error?.status) || 500;
+    if (status >= 500) console.error("[error]", error);
+    if (!res.headersSent) {
+      sendJson(res, status, { error: error instanceof Error ? error.message : String(error) });
+    } else {
+      res.end();
+    }
+  }
+});
+
+server.listen(PORT, HOST, () => {
+  console.log(`REA free TTS + STT app: http://${HOST}:${PORT}`);
+  console.log("TTS: Microsoft Edge Read Aloud (MP3, many voices/languages)");
+  console.log("STT: local Whisper via Transformers.js (TXT + SRT)");
+});
