@@ -50,10 +50,7 @@ node src/cli.mjs stt hello.mp3 --language hi      # pick spoken language
 - [Architecture](docs/ARCHITECTURE.md) — components and data flow
 - [ElevenLabs analysis](docs/ELEVENLABS_ANALYSIS.md) — how ElevenLabs does TTS, with REA evidence
 - [API reference](docs/API.md) — local HTTP API and CLI
-- [Contributing](docs/CONTRIBUTING.md) — conventional commits and workflow
-- [Code of conduct](docs/CODE_OF_CONDUCT.md)
 - [Security policy](docs/SECURITY.md)
-- [Support](docs/SUPPORT.md)
 
 ## Conventions
 

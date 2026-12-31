@@ -42,3 +42,5 @@ Format: `YYYY-MM-DD HH:MM IST` — followed by the conventional commit summary.
 | 00:08 | `feat` | API health reports the Hindi STT model. |
 | 00:09 | `fix` | UI: list the `[neutral]` tag and update the first-download note to about 0.7 GB. |
 | 00:10 | `docs` | Update API, architecture, README and logs for auto-tag, Hindi STT and SRT formatting. |
+
+| 00:15 | `docs` | Remove Code of Conduct, Contributing and Support docs and their links (private repo). |

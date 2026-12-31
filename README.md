@@ -54,7 +54,7 @@ Start at [.github/README.md](.github/README.md).
 - [Architecture](.github/docs/ARCHITECTURE.md)
 - [API](.github/docs/API.md)
 - [ElevenLabs analysis](.github/docs/ELEVENLABS_ANALYSIS.md)
-- [Contributing](.github/docs/CONTRIBUTING.md) · [Code of conduct](.github/docs/CODE_OF_CONDUCT.md) · [Security](.github/docs/SECURITY.md) · [Support](.github/docs/SUPPORT.md)
+- [Security](.github/docs/SECURITY.md)
 
 ## Notes
 
