@@ -15,8 +15,8 @@ npm start
 # open http://127.0.0.1:5173
 ```
 
-First STT run downloads the free Whisper model (about 40 MB) into
-`node_modules/@huggingface/transformers/.cache`.
+First STT run downloads the free Whisper models (about 0.7 GB for English and
+Hindi) into `node_modules/@huggingface/transformers/.cache`.
 
 ### CLI
 
@@ -35,6 +35,7 @@ node src/cli.mjs stt hello.mp3 --language hi      # pick spoken language
 | `package.json` | Project metadata and dependencies |
 | `src/tts.mjs` | Free TTS via `msedge-tts` (voices + MP3) |
 | `src/stt.mjs` | Free STT via Whisper + `ffmpeg-static` |
+| `src/hindi.mjs` | Hindi transcript punctuation and spacing cleanup |
 | `src/srt.mjs` | SRT/TXT builders and timestamp formatting |
 | `src/cli.mjs` | Command line interface |
 | `src/server.mjs` | HTTP server and JSON/audio API |
@@ -65,5 +66,6 @@ node src/cli.mjs stt hello.mp3 --language hi      # pick spoken language
 
 - The server binds to `127.0.0.1` by default. Use `HOST=0.0.0.0` only if you understand the risk; there is no auth.
 - TTS uses Microsoft's Edge Read Aloud service, so it needs internet. STT runs locally after the model download.
-- Speech-to-text defaults to English; select the spoken language in the UI (or `--language`) for other languages.
-- Set `REA_STT_MODEL` to use a larger Whisper model, for example `Xenova/whisper-base` (slower, more accurate).
+- Speech-to-text auto-detects the spoken language by default; you can also select it in the UI or with `--language`.
+- Hindi uses `onnx-community/whisper-hindi-small-ONNX` with silence splitting and Devanagari punctuation.
+- Set `REA_STT_MODEL` to change the non-Hindi Whisper model, for example `Xenova/whisper-base` (faster, but romanizes Hindi).

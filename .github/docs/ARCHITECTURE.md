@@ -11,7 +11,8 @@ Node HTTP server (src/server.mjs, 127.0.0.1:5173)
    │            └──► msedge-tts ──► Microsoft Edge Read Aloud ──► MP3 bytes (parts joined)
    └── STT: src/stt.mjs ──► ffmpeg-static (decode to 16 kHz mono)
                           ├► Whisper language detection (auto) ──► language code
-                          └► @huggingface/transformers Whisper (local) ──► text + timestamps
+                          ├► other languages: Xenova/whisper-small ──► text + timestamps
+                          └► Hindi: whisper-hindi-small + silence split ──► src/hindi.mjs ──► punctuation
                                                                      └► src/srt.mjs ──► TXT + SRT
 ```
 
@@ -22,8 +23,9 @@ Node HTTP server (src/server.mjs, 127.0.0.1:5173)
 | `src/server.mjs` | HTTP server, static files from `public/`, JSON API, request limits, error handling |
 | `src/tts.mjs` | Lists free Edge voices (`listVoices`) and synthesizes MP3 (`synthesize`) with expression tags |
 | `src/tags.mjs` | Expression tags, prosody values per tag, `autoTagText()` rules and `parseSegments()` |
-| `src/stt.mjs` | Decodes audio with ffmpeg, detects spoken language, runs local Whisper, normalizes timed segments |
-| `src/srt.mjs` | `formatTimestamp`, `buildSrt`, `buildTxt` |
+| `src/stt.mjs` | Decodes audio with ffmpeg, detects spoken language, runs local Whisper, splits Hindi audio at silence, normalizes timed segments |
+| `src/hindi.mjs` | `polishHindiText()`: Devanagari spacing, ending punctuation (`।`, `?`), repeated-word cleanup |
+| `src/srt.mjs` | `formatTimestamp`, `buildSrt` (sequential cues, max two lines), `buildTxt` |
 | `src/cli.mjs` | `voices`, `tts`, `stt` commands for terminal use |
 | `public/index.html` | Two-tab UI: Text to Speech, Speech to Text |
 | `public/app.js` | Calls the API, fills voice list, plays/downloads MP3, downloads TXT/SRT |
@@ -53,9 +55,19 @@ Node HTTP server (src/server.mjs, 127.0.0.1:5173)
    on the first 30 s from `<|startoftranscript|>` and picks the highest language
    token. This is needed because Transformers.js Whisper has no built-in language
    detection and falls back to English.
-4. The Whisper pipeline runs with the detected language and `return_timestamps: true`.
-   Chunks are normalized to `{start, end, text}` segments; `buildSrt()` and `buildTxt()` create outputs.
-5. Server returns `{text, txt, srt, segments, duration, model, language, languageAuto}`. Browser shows both boxes and offers download/copy.
+4. For Hindi, the app uses the fine-tuned `onnx-community/whisper-hindi-small-ONNX`
+   model. The audio is split into ranges at pauses of 0.35 s or more, and each
+   range is transcribed alone. This stops the fine-tuned model from ending a
+   transcript at the first long pause. `polishHindiText()` adds Devanagari
+   sentence punctuation and removes repeated words. If the Hindi model cannot
+   load, the app falls back to the default Whisper model.
+5. For other languages, the Whisper pipeline runs with the detected language and
+   `return_timestamps: true`. Chunks are normalized to `{start, end, text}` segments.
+6. `buildSrt()` splits long text into cues at sentence ends or word boundaries,
+   wraps each cue to at most two balanced lines of about 42 characters, keeps
+   numbering sequential and timestamps as `HH:MM:SS,mmm`, and prevents overlaps.
+   `buildTxt()` writes the plain text.
+7. Server returns `{text, txt, srt, segments, duration, model, language, languageAuto}`. Browser shows both boxes and offers download/copy.
 
 ## Dependencies
 
@@ -66,14 +78,21 @@ Node HTTP server (src/server.mjs, 127.0.0.1:5173)
 | `ffmpeg-static` | 5.3.0 | Decode any input format to PCM | Bundled binary |
 | `onnxruntime-node` (transitive) | 1.31.1 | Whisper inference runtime | Free |
 
-STT model: `Xenova/whisper-small` (q8) by default; override with `REA_STT_MODEL`.
+STT model for non-Hindi languages: `Xenova/whisper-small` (q8); override with `REA_STT_MODEL`.
 Language detection uses `Xenova/whisper-tiny` (q8); override with `REA_STT_DETECT_MODEL`.
+Hindi model: `onnx-community/whisper-hindi-small-ONNX` (q8); override with `REA_STT_HINDI_MODEL`.
 Cache: `node_modules/@huggingface/transformers/.cache/Xenova/whisper-small` (about
-250 MB) and `.../whisper-tiny` (about 40 MB).
+250 MB), `.../Xenova/whisper-tiny` (about 75 MB) and
+`.../onnx-community/whisper-hindi-small-ONNX` (about 405 MB).
 Notes:
-- whisper-small writes Hindi in Devanagari script and is accurate enough for short clips.
+- The Hindi fine-tuned model gives accurate Devanagari Hindi (for example `मुफ्त`, `परीक्षण`, `पसंद`).
+  It needs silence splitting because it tends to stop at long pauses.
+- whisper-small writes Hindi in Devanagari script but makes more word errors.
 - whisper-tiny and whisper-base are faster but write Hindi in Latin script (romanized).
-- whisper-small on 4 CPU cores takes about 1 minute for a short clip.
+- On 4 CPU cores, whisper-small takes about 1 minute for a short clip. Hindi takes
+  about 10–13 seconds per spoken sentence because each silence range is a separate pass.
+- The Hindi model ships without `lang_to_id`; `stt.mjs` adds the fixed Whisper language
+  and task token ids at load time.
 
 ## Limits and safety
 

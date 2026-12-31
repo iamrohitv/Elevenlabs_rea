@@ -7,7 +7,13 @@ Base URL: `http://127.0.0.1:5173` (override with `HOST` and `PORT` env vars).
 ### `GET /api/health`
 
 ```json
-{ "ok": true, "name": "elevenlabs-rea", "tts": "msedge-tts", "stt": "Xenova/whisper-small" }
+{
+  "ok": true,
+  "name": "elevenlabs-rea",
+  "tts": "msedge-tts",
+  "stt": "Xenova/whisper-small",
+  "sttHindi": "onnx-community/whisper-hindi-small-ONNX"
+}
 ```
 
 ### `GET /api/voices`
@@ -67,11 +73,23 @@ Response:
 }
 ```
 
+Every sentence gets one tag. The API first looks for emotion words in English,
+Hinglish and Hindi (for example `amazing`, `happy`, `वाह`, `गुस्सा`, `दुखी`).
+If a sentence has no cue, the ending decides: `!` gives `excited`, `?` gives
+`surprised`, and anything else gives `neutral`. Existing valid tags are kept.
+
 ### `POST /api/stt?language=auto`
 
 - Body: raw audio/video bytes (max 100 MB), any format ffmpeg can read.
 - `language`: Whisper language code (default `auto` = detect the spoken language
   from the first 30 seconds).
+- Hindi (`hi`) uses the Hindi fine-tuned model
+  `onnx-community/whisper-hindi-small-ONNX`. Audio is split at silence so each
+  sentence is transcribed separately. Hindi text gets Devanagari punctuation
+  (`।` for statements, `?` for questions) and repeated words are removed.
+- SRT cues use standard sequential numbering and `HH:MM:SS,mmm` timestamps. Long
+  text is split at sentence ends or word boundaries, and each cue has at most
+  two lines of about 42 characters.
 - Response:
 
 ```json
@@ -116,3 +134,4 @@ node src/cli.mjs stt <audio-file> [--language auto|<code>] [--out prefix]
 | `PORT` | `5173` | Port |
 | `REA_STT_MODEL` | `Xenova/whisper-small` | Whisper model id (`Xenova/whisper-base` is faster but romanizes Hindi) |
 | `REA_STT_DETECT_MODEL` | `Xenova/whisper-tiny` | Fast model used only to detect the spoken language |
+| `REA_STT_HINDI_MODEL` | `onnx-community/whisper-hindi-small-ONNX` | Hindi fine-tuned Whisper model used when the language is `hi` |

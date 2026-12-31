@@ -31,3 +31,14 @@ Format: `YYYY-MM-DD HH:MM IST` — followed by the conventional commit summary.
 | 23:10 | `docs` | Update API, architecture, README and work log for the tag button and whisper-small STT. |
 
 | 23:40 | `docs` | Remove PR template file from the private repo and update contributing steps and log. |
+
+## 2027-01-01
+
+| Time (IST) | Type | Change |
+| --- | --- | --- |
+| 00:02 | `fix` | TTS auto-tag: add Hindi/Hinglish cues and always tag every sentence (emotion word, else punctuation fallback). |
+| 00:05 | `fix` | STT SRT: split long text into cues, max two lines of about 42 characters, sequential numbering, clean non-overlapping `HH:MM:SS,mmm` timing. |
+| 00:07 | `feat` | STT Hindi: use `onnx-community/whisper-hindi-small-ONNX`, split audio at silence, add `src/hindi.mjs` punctuation cleanup; downloaded the Hindi model (about 405 MB). |
+| 00:08 | `feat` | API health reports the Hindi STT model. |
+| 00:09 | `fix` | UI: list the `[neutral]` tag and update the first-download note to about 0.7 GB. |
+| 00:10 | `docs` | Update API, architecture, README and logs for auto-tag, Hindi STT and SRT formatting. |
