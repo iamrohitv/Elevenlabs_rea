@@ -6,14 +6,25 @@ import { buildSrt, buildTxt } from "./srt.mjs";
 
 const SAMPLE_RATE = 16000;
 const DETECT_SECONDS = 30;
-const MODEL_ID = process.env.REA_STT_MODEL || "Xenova/whisper-tiny";
+const MODEL_ID = process.env.REA_STT_MODEL || "Xenova/whisper-small";
+const DETECT_MODEL_ID = process.env.REA_STT_DETECT_MODEL || "Xenova/whisper-tiny";
 let transcriberPromise;
+let detectorPromise;
 
 const getTranscriber = () => {
   transcriberPromise ??= pipeline("automatic-speech-recognition", MODEL_ID, {
     dtype: "q8",
   });
   return transcriberPromise;
+};
+
+/** Language detection uses a small fast model unless the main model is already tiny. */
+const getDetector = () => {
+  if (DETECT_MODEL_ID === MODEL_ID) return getTranscriber();
+  detectorPromise ??= pipeline("automatic-speech-recognition", DETECT_MODEL_ID, {
+    dtype: "q8",
+  });
+  return detectorPromise;
 };
 
 /** Decode any audio/video file to 16 kHz mono float samples with ffmpeg. */
@@ -98,11 +109,11 @@ function normalizeChunks(result, duration) {
  * Detect the spoken language with the Whisper model itself.
  * It reads the first 30 seconds and returns the most likely language code.
  * @param {Float32Array} samples
- * @param {Awaited<ReturnType<typeof getTranscriber>>} transcriber
+ * @param {Awaited<ReturnType<typeof getTranscriber>>} detector
  * @returns {Promise<string>} language code like "hi" or "en"
  */
-async function detectLanguage(samples, transcriber) {
-  const { model, processor } = transcriber;
+async function detectLanguage(samples, detector) {
+  const { model, processor } = detector;
   const config = model?.generation_config;
   const langToId = config?.lang_to_id;
   if (!config?.is_multilingual || !langToId) return "en";
@@ -147,7 +158,7 @@ export async function transcribeFile(filePath, options = {}) {
   let languageAuto = false;
   if (!language) {
     if (isMultilingual) {
-      language = await detectLanguage(samples, transcriber);
+      language = await detectLanguage(samples, await getDetector());
       languageAuto = true;
     } else {
       language = "en";
@@ -181,3 +192,5 @@ export async function transcribeTempFile(filePath, options = {}) {
     await rm(filePath, { force: true }).catch(() => {});
   }
 }
+
+export { MODEL_ID as STT_MODEL, DETECT_MODEL_ID as STT_DETECT_MODEL };

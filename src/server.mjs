@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { listVoices, synthesize, DEFAULT_VOICE, autoTagText } from "./tts.mjs";
-import { transcribeTempFile } from "./stt.mjs";
+import { transcribeTempFile, STT_MODEL } from "./stt.mjs";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const PUBLIC_DIR = join(ROOT, "public");
@@ -177,7 +177,7 @@ const server = createServer(async (req, res) => {
   const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
   try {
     if (req.method === "GET" && url.pathname === "/api/health") {
-      sendJson(res, 200, { ok: true, name: "elevenlabs-rea", tts: "msedge-tts", stt: process.env.REA_STT_MODEL || "Xenova/whisper-tiny" });
+      sendJson(res, 200, { ok: true, name: "elevenlabs-rea", tts: "msedge-tts", stt: STT_MODEL });
       return;
     }
     if (req.method === "GET" && url.pathname === "/api/voices") {
