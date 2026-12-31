@@ -26,3 +26,6 @@ Format: `YYYY-MM-DD HH:MM IST` — followed by the conventional commit summary.
 | 22:02 | `fix` | STT: auto-detect spoken language with the Whisper model (Transformers.js defaults to English). Default `language=auto` in API, "Auto detect language" in UI, detected language in CLI output. |
 | 22:05–22:21 | `feat` | TTS expression tags: `src/tags.mjs` (tags + auto-tag rules), per-tag rate/pitch/volume in `src/tts.mjs` (one Edge request per tag run, MP3 parts joined), `POST /api/tag`, UI auto-tag checkbox and tagged text view, CLI `--auto-tag`. |
 | 22:22 | `docs` | Update API, architecture, README and work log for STT auto-detect and TTS expression tags. |
+| 22:55–23:00 | `feat` | TTS: replace the auto-tag checkbox with an **Auto Add Audio Tags** button that writes the tagged text into the input box. |
+| 23:00–23:10 | `fix` | STT: default model changed to `Xenova/whisper-small` (Devanagari Hindi, better accuracy). Language detection now uses the fast `Xenova/whisper-tiny` detector (`REA_STT_DETECT_MODEL`). Downloaded `whisper-base` and `whisper-small` models for testing. |
+| 23:10 | `docs` | Update API, architecture, README and work log for the tag button and whisper-small STT. |

@@ -9,9 +9,9 @@ different voices and languages.
 - **Text to Speech → MP3**: 309 free Microsoft Edge voices in 142 languages, no API key.
   Pick voice, speed and pitch; play and download the MP3.
 - **Expression tags on TTS**: write tags like `[excited]`, `[sad]`, `[angry]`,
-  `[whisper]`, `[happy]`, `[laughs]` or `[sighs]` in the text, or turn on
-  **Auto expression tags** to add them for you. Each tag changes speed, pitch
-  and volume for that part of the speech.
+  `[whisper]`, `[happy]`, `[laughs]` or `[sighs]` in the text, or click
+  **Auto Add Audio Tags** to add them to your text before you generate. Each tag
+  changes speed, pitch and volume for that part of the speech.
 - **Speech to Text → TXT + SRT**: local Whisper model, free and offline after the
   first download. Upload any audio/video file ffmpeg can read. The spoken
   language is auto-detected by default, or you can pick it by hand.
@@ -58,7 +58,10 @@ Start at [.github/README.md](.github/README.md).
 
 - The local `rea/` folder is the REA tool checkout; it is git-ignored.
 - The server binds to `127.0.0.1` with no auth. Do not expose it to the internet as-is.
-- STT uses `Xenova/whisper-tiny` (about 40 MB download). Set `REA_STT_MODEL`
-  for a larger model such as `Xenova/whisper-base`.
+- STT uses `Xenova/whisper-small` (about 250 MB download) and a small
+  `Xenova/whisper-tiny` model for language detection (about 40 MB).
+  Whisper-small writes Hindi in Devanagari script. It is slower on CPU (about
+  1 minute for a short clip). Set `REA_STT_MODEL=Xenova/whisper-base` for
+  faster runs, but small models write Hindi in Latin script.
 - Expression tags are voice changes (speed, pitch, volume). Microsoft Edge
   Read Aloud has no real laugh, sigh or whisper sound.

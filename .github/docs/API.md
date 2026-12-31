@@ -7,7 +7,7 @@ Base URL: `http://127.0.0.1:5173` (override with `HOST` and `PORT` env vars).
 ### `GET /api/health`
 
 ```json
-{ "ok": true, "name": "elevenlabs-rea", "tts": "msedge-tts", "stt": "Xenova/whisper-tiny" }
+{ "ok": true, "name": "elevenlabs-rea", "tts": "msedge-tts", "stt": "Xenova/whisper-small" }
 ```
 
 ### `GET /api/voices`
@@ -43,6 +43,8 @@ Request (JSON):
 - `voice` optional, default `en-US-AriaNeural`.
 - `rate` and `pitch` accept values like `+10%`, `+5Hz`, or plain numbers.
 - `autoTag`: when `true`, expression tags are added automatically before speech.
+  The web UI has an **Auto Add Audio Tags** button that calls `POST /api/tag` and
+  puts the tagged text into the text box.
 - Expression tags can be written in `text`: `[neutral] [calm] [happy] [excited]
   [sad] [angry] [whisper] [surprised] [scared] [laughs] [sighs]`. Each tag
   changes speed, pitch and volume for the text after it. Tags are not spoken.
@@ -79,7 +81,7 @@ Response:
   "srt": "1\n00:00:00,000 --> 00:00:03,000\nTesting the HTTP text to speech endpoint.\n",
   "segments": [{ "text": "Testing the HTTP text to speech endpoint.", "start": 0, "end": 3 }],
   "duration": 3.84,
-  "model": "Xenova/whisper-tiny",
+  "model": "Xenova/whisper-small",
   "language": "en",
   "languageAuto": true
 }
@@ -112,4 +114,5 @@ node src/cli.mjs stt <audio-file> [--language auto|<code>] [--out prefix]
 | --- | --- | --- |
 | `HOST` | `127.0.0.1` | Bind address |
 | `PORT` | `5173` | Port |
-| `REA_STT_MODEL` | `Xenova/whisper-tiny` | Whisper model id (e.g. `Xenova/whisper-base`) |
+| `REA_STT_MODEL` | `Xenova/whisper-small` | Whisper model id (`Xenova/whisper-base` is faster but romanizes Hindi) |
+| `REA_STT_DETECT_MODEL` | `Xenova/whisper-tiny` | Fast model used only to detect the spoken language |
