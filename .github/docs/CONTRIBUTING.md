@@ -47,7 +47,7 @@ Update [CHANGES.md](CHANGES.md) with the IST time and add a line to
 2. Make the smallest change that solves the task.
 3. Run the app (`npm start`) and test the affected flow (TTS, STT, CLI, or UI).
 4. Update the docs and change log in the same or a following `docs:` commit.
-5. Open a pull request using the template.
+5. Commit directly on `main` (this is a private repo; pull request files are not used).
 
 ## Code style
 
