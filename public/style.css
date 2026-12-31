@@ -90,6 +90,43 @@ body {
   flex: 1 1 260px;
 }
 
+.hint {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.tagged {
+  display: grid;
+  gap: 4px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 0.88rem;
+}
+
+.tagged.hidden {
+  display: none;
+}
+
+.tagged-label {
+  color: var(--muted);
+}
+
+.tagged p {
+  margin: 0;
+  line-height: 1.5;
+}
+
 textarea,
 select,
 input[type="file"] {

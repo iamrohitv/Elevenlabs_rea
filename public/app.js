@@ -92,13 +92,29 @@ $("tts-run").addEventListener("click", async () => {
   }
   const button = $("tts-run");
   button.disabled = true;
-  setStatus(ttsStatus, "Generating MP3...");
+  const autoTag = $("tts-auto-tag").checked;
+  let tagged = text;
+  let tags = [];
+  setStatus(ttsStatus, autoTag ? "Adding expression tags..." : "Generating MP3...");
   try {
+    if (autoTag) {
+      const tagResponse = await fetch("/api/tag", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ text }),
+      });
+      const tagData = await tagResponse.json().catch(() => ({}));
+      if (tagResponse.ok) {
+        tagged = tagData.tagged || text;
+        tags = tagData.tags || [];
+      }
+    }
+    setStatus(ttsStatus, "Generating MP3...");
     const response = await fetch("/api/tts", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        text,
+        text: tagged,
         voice: voiceSelect.value,
         rate: `${rateInput.value}%`,
         pitch: `${pitchInput.value}Hz`,
@@ -114,6 +130,15 @@ $("tts-run").addEventListener("click", async () => {
     $("tts-audio").src = lastAudioUrl;
     $("tts-download").href = lastAudioUrl;
     $("tts-result").classList.remove("hidden");
+    if (autoTag) {
+      $("tts-tagged").textContent = tagged;
+      $("tts-tags").textContent = tags.length
+        ? `(tags: ${tags.join(", ")})`
+        : "(no expression tags found)";
+      $("tts-tagged-wrap").classList.remove("hidden");
+    } else {
+      $("tts-tagged-wrap").classList.add("hidden");
+    }
     $("tts-audio").play().catch(() => {});
     setStatus(ttsStatus, `MP3 ready (${Math.round(blob.size / 1024)} KB)`, "ok");
   } catch (error) {

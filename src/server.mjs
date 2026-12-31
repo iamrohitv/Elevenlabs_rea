@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { listVoices, synthesize, DEFAULT_VOICE } from "./tts.mjs";
+import { listVoices, synthesize, DEFAULT_VOICE, autoTagText } from "./tts.mjs";
 import { transcribeTempFile } from "./stt.mjs";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
@@ -112,6 +112,7 @@ const handleTts = async (req, res) => {
     rate: payload.rate,
     pitch: payload.pitch,
     volume: payload.volume,
+    autoTag: payload.autoTag === true,
   });
   res.writeHead(200, {
     "content-type": "audio/mpeg",
@@ -121,6 +122,27 @@ const handleTts = async (req, res) => {
     "x-voice": voice,
   });
   res.end(audio);
+};
+
+const handleTag = async (req, res) => {
+  const raw = await readBody(req, MAX_JSON_BYTES);
+  let payload;
+  try {
+    payload = JSON.parse(raw.toString("utf8") || "{}");
+  } catch {
+    sendJson(res, 400, { error: "Request body must be valid JSON." });
+    return;
+  }
+  const text = typeof payload.text === "string" ? payload.text.trim() : "";
+  if (!text) {
+    sendJson(res, 400, { error: "Text is required." });
+    return;
+  }
+  if (text.length > MAX_TTS_TEXT) {
+    sendJson(res, 400, { error: `Text is too long. Limit is ${MAX_TTS_TEXT} characters.` });
+    return;
+  }
+  sendJson(res, 200, autoTagText(text));
 };
 
 const handleStt = async (req, res) => {
@@ -165,6 +187,10 @@ const server = createServer(async (req, res) => {
     }
     if (req.method === "POST" && url.pathname === "/api/tts") {
       await handleTts(req, res);
+      return;
+    }
+    if (req.method === "POST" && url.pathname === "/api/tag") {
+      await handleTag(req, res);
       return;
     }
     if (req.method === "POST" && url.pathname === "/api/stt") {
