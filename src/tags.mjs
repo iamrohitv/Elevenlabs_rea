@@ -23,7 +23,8 @@ const TAG_REGEX = /\[([A-Za-z]+)\]/g;
 
 /** Rules that pick one expression tag for a sentence. Order matters. */
 const DETECT_RULES = [
-  ["laughs", /\b(?:ha(?:ha)+|he(?:he)+|hi(?:hi)+|lol|lmao|rofl)\b|😂|🤣/i],
+  // English + Hinglish cues
+  ["laughs", /\b(?:ha(?:ha)+|he(?:he)+|hi(?:hi)+|lol|lmao|rofl|haha)\b|😂|🤣/i],
   ["sighs", /\b(?:sighs?|uff+|oof|alas|haaye|haye)\b|😮‍💨/i],
   ["whisper", /\b(?:whispers?|whispering|quietly|secret|psst|shh+)\b|🤫/i],
   ["angry", /\b(?:hate|stupid|idiot|furious|angry|damn|never again|nonsense)\b|😡|🤬/i],
@@ -32,6 +33,16 @@ const DETECT_RULES = [
   ["excited", /\b(?:wow|amazing|awesome|yay|hooray|incredible|fantastic|can'?t wait)\b|!{2,}|🎉|😃|😀/i],
   ["happy", /\b(?:happy|glad|love|great|wonderful|thank you|thanks)\b|😊|🙂/i],
   ["calm", /\b(?:calm|relax|breathe|slowly|peaceful)\b/i],
+  // Hindi (Devanagari) cues. Devanagari has no word boundary, so match words.
+  ["laughs", /हाहा|हा\s*हा|हँस|हंस|हँसी|हंसी|खिलखिला/],
+  ["sighs", /उफ़|उफ|हाय|हाए|आह|हूँ\s*$|😮‍💨/],
+  ["whisper", /धीरे\s*से|चुपके|श्श|राज़|गुप्त|कान\s*में/],
+  ["angry", /नफरत|बेवकूफ|गुस्सा|बकवास|पागल|कमबख्त|चिढ़|गुस्से/],
+  ["sad", /दुखी|दुख|माफ़|माफ|रोना|रो\s*रहा|आँसू|आंसू|उदास|याद\s*आ/],
+  ["scared", /डरा|डर\s*लग|बहुत\s*डर|भय|बचाओ|घबरा/],
+  ["excited", /वाह|अद्भुत|शानदार|जबरदस्त|ज़बरदस्त|कमाल|बढ़िया|धमाका|!{2,}/],
+  ["happy", /खुश|प्यार|बहुत\s*अच्छा|धन्यवाद|शुक्रिया|आनंद|मज़ा|मजा|बधाई/],
+  ["calm", /शांत|शान्त|आराम|सुकून|ठहर|धीरे\s*से/],
 ];
 
 /** Return true when a bracket tag name is supported. */
@@ -46,13 +57,23 @@ export function detectExpression(sentence) {
   return null;
 }
 
+/** Fallback tag from punctuation so every sentence gets a tag. */
+const fallbackExpression = (sentence) => {
+  const text = String(sentence ?? "").trim();
+  if (/!+$/.test(text)) return "excited";
+  if (/(?:\?|？)$/.test(text)) return "surprised";
+  return "neutral";
+};
+
 /** Split text into sentences, keeping punctuation. */
 const splitSentences = (text) =>
   String(text).match(/[^.!?।\n]+[.!?।]*/g)?.map((s) => s.trim()).filter(Boolean) ?? [];
 
 /**
- * Add expression tags automatically, one tag at the start of each sentence
- * that has an emotional cue. Existing tags are kept.
+ * Add expression tags automatically, one tag at the start of each sentence.
+ * A sentence uses an emotion word when found, otherwise the punctuation decides
+ * ("!" -> excited, "?" -> surprised, else neutral) so the button always adds tags.
+ * Existing tags are kept.
  * @param {string} text
  * @returns {{tagged: string, tags: string[]}}
  */
@@ -67,8 +88,7 @@ export function autoTagText(text) {
       if (!tags.includes(name)) tags.push(name);
       return sentence;
     }
-    const tag = detectExpression(sentence);
-    if (!tag) return sentence;
+    const tag = detectExpression(sentence) ?? fallbackExpression(sentence);
     if (!tags.includes(tag)) tags.push(tag);
     return `[${tag}] ${sentence}`;
   });
