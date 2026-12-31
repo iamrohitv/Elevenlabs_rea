@@ -4,11 +4,13 @@
 
 ```
 Browser (public/)
-   │  fetch /api/voices, /api/tts, /api/stt
+   │  fetch /api/voices, /api/tts, /api/tag, /api/stt
    ▼
 Node HTTP server (src/server.mjs, 127.0.0.1:5173)
-   ├── TTS: src/tts.mjs ──► msedge-tts ──► Microsoft Edge Read Aloud ──► MP3 bytes
+   ├── TTS: src/tts.mjs ──► src/tags.mjs (auto tags + tag parsing)
+   │            └──► msedge-tts ──► Microsoft Edge Read Aloud ──► MP3 bytes (parts joined)
    └── STT: src/stt.mjs ──► ffmpeg-static (decode to 16 kHz mono)
+                          ├► Whisper language detection (auto) ──► language code
                           └► @huggingface/transformers Whisper (local) ──► text + timestamps
                                                                      └► src/srt.mjs ──► TXT + SRT
 ```
@@ -18,8 +20,9 @@ Node HTTP server (src/server.mjs, 127.0.0.1:5173)
 | File | Responsibility |
 | --- | --- |
 | `src/server.mjs` | HTTP server, static files from `public/`, JSON API, request limits, error handling |
-| `src/tts.mjs` | Lists free Edge voices (`listVoices`) and synthesizes MP3 (`synthesize`) |
-| `src/stt.mjs` | Decodes audio with ffmpeg, runs local Whisper, normalizes timed segments |
+| `src/tts.mjs` | Lists free Edge voices (`listVoices`) and synthesizes MP3 (`synthesize`) with expression tags |
+| `src/tags.mjs` | Expression tags, prosody values per tag, `autoTagText()` rules and `parseSegments()` |
+| `src/stt.mjs` | Decodes audio with ffmpeg, detects spoken language, runs local Whisper, normalizes timed segments |
 | `src/srt.mjs` | `formatTimestamp`, `buildSrt`, `buildTxt` |
 | `src/cli.mjs` | `voices`, `tts`, `stt` commands for terminal use |
 | `public/index.html` | Two-tab UI: Text to Speech, Speech to Text |
@@ -29,18 +32,28 @@ Node HTTP server (src/server.mjs, 127.0.0.1:5173)
 ## TTS flow
 
 1. Page loads: `GET /api/voices` → list of `{name, label, gender, locale}`.
-2. User types text, chooses voice (grouped by language), speed and pitch.
-3. `POST /api/tts` with `{text, voice, rate, pitch}`.
-4. `synthesize()` XML-escapes text, builds SSML internally, connects to the Edge Read Aloud WebSocket, requests `audio-24khz-96kbitrate-mono-mp3`.
-5. Server returns `audio/mpeg`. Browser plays it and offers **Download MP3**.
+2. User types text, chooses voice (grouped by language), speed and pitch. With
+   "Auto expression tags" on, the UI first calls `POST /api/tag` to get tagged text.
+3. `POST /api/tts` with `{text, voice, rate, pitch, autoTag}`; `text` may contain
+   tags like `[excited]` or `[sad]`.
+4. `synthesize()` parses tags into segments, adds each tag's rate/pitch/volume to
+   the user values, and makes one Edge Read Aloud request per tag run. The MP3
+   parts are joined into one buffer. (Edge rejects 3 or more `<prosody>` nodes in
+   one SSML request, so one request per run is used.)
+5. Server returns `audio/mpeg`. Browser plays it, shows the tagged text and offers **Download MP3**.
 
 ## STT flow
 
-1. User selects an audio/video file and a spoken language.
+1. User selects an audio/video file and a spoken language (default: auto detect).
 2. `POST /api/stt?language=<code>` sends the raw file body (max 100 MB).
-3. Server writes a temp file, `transcribeFile()` runs ffmpeg to 16 kHz mono float samples, then the Whisper pipeline with `return_timestamps: true`.
-4. Chunks are normalized to `{start, end, text}` segments; `buildSrt()` and `buildTxt()` create outputs.
-5. Server returns `{text, txt, srt, segments, duration, model, language}`. Browser shows both boxes and offers download/copy.
+3. Server writes a temp file, `transcribeFile()` runs ffmpeg to 16 kHz mono float samples.
+   With `language=auto`, `detectLanguage()` runs the Whisper decoder on the first
+   30 s from `<|startoftranscript|>` and picks the highest language token. This is
+   needed because Transformers.js Whisper has no built-in language detection and
+   falls back to English.
+4. The Whisper pipeline runs with the detected language and `return_timestamps: true`.
+   Chunks are normalized to `{start, end, text}` segments; `buildSrt()` and `buildTxt()` create outputs.
+5. Server returns `{text, txt, srt, segments, duration, model, language, languageAuto}`. Browser shows both boxes and offers download/copy.
 
 ## Dependencies
 
@@ -52,6 +65,7 @@ Node HTTP server (src/server.mjs, 127.0.0.1:5173)
 | `onnxruntime-node` (transitive) | 1.31.1 | Whisper inference runtime | Free |
 
 STT model: `Xenova/whisper-tiny` (q8) by default; override with `REA_STT_MODEL`.
+Note: whisper-tiny returns Hindi text in Latin script (romanized).
 Cache: `node_modules/@huggingface/transformers/.cache/Xenova/whisper-tiny` (about 40 MB).
 
 ## Limits and safety
@@ -67,4 +81,5 @@ Cache: `node_modules/@huggingface/transformers/.cache/Xenova/whisper-tiny` (abou
 - **Free and keyless**: Edge Read Aloud for TTS and local Whisper for STT give multi-voice, multi-language output without paid accounts.
 - **Same story as ElevenLabs, different engine**: the request shape stays simple (text + voice + language + speed) so it feels like a minimal ElevenLabs TTS flow, but no ElevenLabs API or key is used.
 - **No framework**: Node built-in `http` plus plain browser JS keeps dependencies small.
-- **Language is explicit for STT**: Whisper in Transformers.js defaults to English; the UI passes the selected language code.
+- **STT language auto-detect is done in-app**: Whisper in Transformers.js defaults to English; the app reads the Whisper language tokens itself. Users can still pick a language by hand.
+- **Expression tags are best-effort**: Edge Read Aloud has no emotion style. Each tag is mapped to speed, pitch and volume changes; real laughs or sighs are not generated. `<break>` and `<mstts:express-as>` are rejected by the free endpoint.

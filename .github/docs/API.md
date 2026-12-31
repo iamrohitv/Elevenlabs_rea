@@ -34,19 +34,42 @@ Request (JSON):
   "voice": "en-US-AriaNeural",
   "rate": "+0%",
   "pitch": "+0Hz",
-  "volume": "+0%"
+  "volume": "+0%",
+  "autoTag": false
 }
 ```
 
 - `text` required, max 5000 characters.
 - `voice` optional, default `en-US-AriaNeural`.
 - `rate` and `pitch` accept values like `+10%`, `+5Hz`, or plain numbers.
+- `autoTag`: when `true`, expression tags are added automatically before speech.
+- Expression tags can be written in `text`: `[neutral] [calm] [happy] [excited]
+  [sad] [angry] [whisper] [surprised] [scared] [laughs] [sighs]`. Each tag
+  changes speed, pitch and volume for the text after it. Tags are not spoken.
 - Response: `200 audio/mpeg` (MP3 bytes). Errors: `400`/`413`/`500` with `{ "error": "..." }`.
 
-### `POST /api/stt?language=en`
+### `POST /api/tag`
+
+Adds expression tags to text without making audio.
+
+```json
+{ "text": "Wow, this is amazing! I am so sad today." }
+```
+
+Response:
+
+```json
+{
+  "tagged": "[excited] Wow, this is amazing! [sad] I am so sad today.",
+  "tags": ["excited", "sad"]
+}
+```
+
+### `POST /api/stt?language=auto`
 
 - Body: raw audio/video bytes (max 100 MB), any format ffmpeg can read.
-- `language`: Whisper language code (default `en`).
+- `language`: Whisper language code (default `auto` = detect the spoken language
+  from the first 30 seconds).
 - Response:
 
 ```json
@@ -57,7 +80,8 @@ Request (JSON):
   "segments": [{ "text": "Testing the HTTP text to speech endpoint.", "start": 0, "end": 3 }],
   "duration": 3.84,
   "model": "Xenova/whisper-tiny",
-  "language": "en"
+  "language": "en",
+  "languageAuto": true
 }
 ```
 
@@ -72,13 +96,15 @@ node src/cli.mjs voices [--json]
 
 node src/cli.mjs tts "text" \
   [--voice en-US-AriaNeural] [--rate +0%] [--pitch +0Hz] [--volume +0%] \
-  [--out speech.mp3]
+  [--auto-tag] [--out speech.mp3]
 
 node src/cli.mjs stt <audio-file> [--language auto|<code>] [--out prefix]
 ```
 
 - `stt --out prefix` writes `prefix.txt` and `prefix.srt`.
 - `stt` without `--out` prints the text and SRT to stdout.
+- `stt` prints the detected language when `--language auto` (the default).
+- `tts --auto-tag` adds expression tags and prints the tagged text.
 
 ## Environment variables
 

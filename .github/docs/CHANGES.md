@@ -23,3 +23,6 @@ Format: `YYYY-MM-DD HH:MM IST` — followed by the conventional commit summary.
 | 21:15 | `docs` | Add `.github/README.md` and the docs folder (this change log, architecture, analysis, API, policies, templates, logs). |
 | 21:20 | `docs` | Add root `README.md` with quick start and docs links. |
 | 21:22 | `docs` | Split work into individual conventional commits and push `main` to `origin`. |
+| 22:02 | `fix` | STT: auto-detect spoken language with the Whisper model (Transformers.js defaults to English). Default `language=auto` in API, "Auto detect language" in UI, detected language in CLI output. |
+| 22:05–22:21 | `feat` | TTS expression tags: `src/tags.mjs` (tags + auto-tag rules), per-tag rate/pitch/volume in `src/tts.mjs` (one Edge request per tag run, MP3 parts joined), `POST /api/tag`, UI auto-tag checkbox and tagged text view, CLI `--auto-tag`. |
+| 22:22 | `docs` | Update API, architecture, README and work log for STT auto-detect and TTS expression tags. |
