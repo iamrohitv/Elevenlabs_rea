@@ -1,0 +1,19 @@
+{
+  "name": "elevenlabs-rea",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Free text-to-speech (MP3) and speech-to-text (TXT, SRT) web app, built from REA research on how ElevenLabs works.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "cli": "node src/cli.mjs"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^4.4.0",
+    "ffmpeg-static": "^5.3.0",
+    "msedge-tts": "^2.1.1"
+  }
+}
