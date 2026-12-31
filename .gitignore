@@ -1,2 +1,8 @@
 # REA source checkout and tools (kept local, not part of this project)
 rea/
+
+# Dependencies, local cache and test artifacts
+node_modules/
+.cache/
+npm-debug.log*
+*.log
