@@ -21,7 +21,9 @@ $("tab-stt").addEventListener("click", () => switchTab("stt"));
 
 // ---------- Text to Speech ----------
 const voiceSelect = $("tts-voice");
+const genderSelect = $("tts-gender");
 const ttsStatus = $("tts-status");
+let allVoices = [];
 let languageNames;
 try {
   languageNames = new Intl.DisplayNames(["en"], { type: "language" });
@@ -37,37 +39,47 @@ const languageName = (locale) => {
   }
 };
 
-async function loadVoices() {
+function renderVoices() {
+  const keep = voiceSelect.value || "auto";
+  const gender = genderSelect.value;
   voiceSelect.innerHTML = "";
   const autoOption = document.createElement("option");
   autoOption.value = "auto";
   autoOption.textContent = "Auto detect language from text";
-  autoOption.selected = true;
   voiceSelect.append(autoOption);
+  const groups = new Map();
+  for (const voice of allVoices) {
+    if (gender && gender !== "any" && voice.gender.toLowerCase() !== gender) continue;
+    if (!groups.has(voice.locale)) groups.set(voice.locale, []);
+    groups.get(voice.locale).push(voice);
+  }
+  const locales = [...groups.keys()].sort((a, b) =>
+    languageName(a).localeCompare(languageName(b)),
+  );
+  for (const locale of locales) {
+    const group = document.createElement("optgroup");
+    group.label = `${languageName(locale)} (${locale})`;
+    for (const voice of groups.get(locale)) {
+      const option = document.createElement("option");
+      option.value = voice.name;
+      const shortName = voice.name.replace(/^[a-z]{2,3}-[A-Za-z]{2,4}-/, "").replace(/Neural$/, "");
+      option.textContent = `${shortName} — ${voice.gender.toLowerCase()}`;
+      group.append(option);
+    }
+    voiceSelect.append(group);
+  }
+  const exists = [...voiceSelect.options].some((option) => option.value === keep);
+  voiceSelect.value = exists ? keep : "auto";
+}
+
+async function loadVoices() {
+  renderVoices();
   try {
     const response = await fetch("/api/voices");
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Could not load voices");
-    const groups = new Map();
-    for (const voice of data.voices) {
-      if (!groups.has(voice.locale)) groups.set(voice.locale, []);
-      groups.get(voice.locale).push(voice);
-    }
-    const locales = [...groups.keys()].sort((a, b) =>
-      languageName(a).localeCompare(languageName(b)),
-    );
-    for (const locale of locales) {
-      const group = document.createElement("optgroup");
-      group.label = `${languageName(locale)} (${locale})`;
-      for (const voice of groups.get(locale)) {
-        const option = document.createElement("option");
-        option.value = voice.name;
-        const shortName = voice.name.replace(/^[a-z]{2,3}-[A-Za-z]{2,4}-/, "").replace(/Neural$/, "");
-        option.textContent = `${shortName} — ${voice.gender.toLowerCase()}`;
-        group.append(option);
-      }
-      voiceSelect.append(group);
-    }
+    allVoices = data.voices;
+    renderVoices();
     setStatus(ttsStatus, `${data.count} voices ready`, "ok");
   } catch (error) {
     setStatus(ttsStatus, `Voice list failed: ${error.message}`, "err");
@@ -92,7 +104,7 @@ async function detectVoiceForText() {
     const response = await fetch("/api/detect", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ text }),
+      body: JSON.stringify({ text, gender: genderSelect.value }),
     });
     const data = await response.json().catch(() => ({}));
     if (seq !== detectSeq) return;
@@ -112,6 +124,10 @@ const scheduleDetect = () => {
 };
 $("tts-text").addEventListener("input", scheduleDetect);
 voiceSelect.addEventListener("change", detectVoiceForText);
+genderSelect.addEventListener("change", () => {
+  renderVoices();
+  detectVoiceForText();
+});
 
 const rateInput = $("tts-rate");
 const pitchInput = $("tts-pitch");
@@ -174,6 +190,7 @@ $("tts-run").addEventListener("click", async () => {
       body: JSON.stringify({
         text,
         voice: voiceSelect.value,
+        gender: genderSelect.value,
         rate: `${rateInput.value}%`,
         pitch: `${pitchInput.value}Hz`,
       }),
@@ -185,6 +202,7 @@ $("tts-run").addEventListener("click", async () => {
     const usedVoice = response.headers.get("x-voice") || "";
     const usedLanguage = response.headers.get("x-language") || "";
     const autoVoice = response.headers.get("x-voice-auto") === "true";
+    const appliedTags = response.headers.get("x-tags") || "";
     const blob = await response.blob();
     if (lastAudioUrl) URL.revokeObjectURL(lastAudioUrl);
     lastAudioUrl = URL.createObjectURL(blob);
@@ -193,9 +211,10 @@ $("tts-run").addEventListener("click", async () => {
     $("tts-result").classList.remove("hidden");
     $("tts-audio").play().catch(() => {});
     const autoNote = autoVoice && usedLanguage ? ` · ${languageName(usedLanguage)} voice` : "";
+    const tagNote = appliedTags ? ` · tags: ${appliedTags.split(",").join(", ")}` : "";
     setStatus(
       ttsStatus,
-      `MP3 ready (${Math.round(blob.size / 1024)} KB)${autoNote}${usedVoice ? ` (${usedVoice})` : ""}`,
+      `MP3 ready (${Math.round(blob.size / 1024)} KB)${autoNote}${usedVoice ? ` (${usedVoice})` : ""}${tagNote}`,
       "ok",
     );
   } catch (error) {

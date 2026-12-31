@@ -33,6 +33,14 @@
             <small id="tts-detect" class="hint"></small>
           </label>
           <label class="field">
+            <span>Voice gender</span>
+            <select id="tts-gender">
+              <option value="any" selected>Any</option>
+              <option value="female">Female</option>
+              <option value="male">Male</option>
+            </select>
+          </label>
+          <label class="field">
             <span>Speed <output id="tts-rate-label">0%</output></span>
             <input id="tts-rate" type="range" min="-50" max="100" step="5" value="0" />
           </label>
