@@ -7,7 +7,10 @@ different voices and languages.
 ## Features
 
 - **Text to Speech → MP3**: 309 free Microsoft Edge voices in 142 languages, no API key.
-  Pick voice, speed and pitch; play and download the MP3.
+  The default voice option **Auto detect language from text** detects the text
+  language (English, Hindi, Hinglish, Spanish, and more) and picks a matching
+  voice for you. You can still choose a voice, speed and pitch; play and
+  download the MP3.
 - **Expression tags on TTS**: write tags like `[excited]`, `[sad]`, `[angry]`,
   `[whisper]`, `[happy]`, `[laughs]` or `[sighs]` in the text, or click
   **Auto Add Audio Tags** to add them to your text before you generate. Each tag
@@ -31,6 +34,7 @@ CLI examples:
 
 ```bash
 node src/cli.mjs tts "Hello from my own free voice." --out hello.mp3
+node src/cli.mjs tts "नमस्ते, आप कैसे हैं?" --out hi.mp3   # auto-picks a Hindi voice
 node src/cli.mjs tts "Wow, this is amazing! I am so sad." --auto-tag --out tagged.mp3
 node src/cli.mjs stt hello.mp3 --out hello
 ```

@@ -46,3 +46,5 @@ Format: `YYYY-MM-DD HH:MM IST` — followed by the conventional commit summary.
 | 00:15 | `docs` | Remove Code of Conduct, Contributing and Support docs and their links (private repo). |
 
 | 00:34 | `fix` | TTS auto-tag: score feeling words in English/Hindi/Hinglish and mood from punctuation instead of falling back to neutral. |
+
+| 00:40 | `feat` | TTS: auto-detect text language and pick a matching voice (`/api/detect`, `voice: "auto"`, UI option and CLI default). |

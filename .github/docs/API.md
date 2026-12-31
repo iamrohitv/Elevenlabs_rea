@@ -37,7 +37,7 @@ Request (JSON):
 ```json
 {
   "text": "Hello world",
-  "voice": "en-US-AriaNeural",
+  "voice": "auto",
   "rate": "+0%",
   "pitch": "+0Hz",
   "volume": "+0%",
@@ -46,7 +46,11 @@ Request (JSON):
 ```
 
 - `text` required, max 5000 characters.
-- `voice` optional, default `en-US-AriaNeural`.
+- `voice` optional. `"auto"` (also used when `voice` is missing) detects the
+  language of the text and picks a matching voice, for example Hindi text gives
+  `hi-IN-SwaraNeural`. A voice name such as `en-US-AriaNeural` keeps that voice.
+  Response headers: `x-voice` (voice used), `x-language` (detected language),
+  `x-voice-auto` (`true` when the voice came from the text).
 - `rate` and `pitch` accept values like `+10%`, `+5Hz`, or plain numbers.
 - `autoTag`: when `true`, expression tags are added automatically before speech.
   The web UI has an **Auto Add Audio Tags** button that calls `POST /api/tag` and
@@ -77,6 +81,24 @@ Every sentence gets one tag. The API first looks for emotion words in English,
 Hinglish and Hindi (for example `amazing`, `happy`, `वाह`, `गुस्सा`, `दुखी`).
 If a sentence has no cue, the ending decides: `!` gives `excited`, `?` gives
 `surprised`, and anything else gives `neutral`. Existing valid tags are kept.
+
+### `POST /api/detect`
+
+Detects the language of text and returns the matching TTS voice. No audio is made.
+
+```json
+{ "text": "नमस्ते, आप कैसे हैं?" }
+```
+
+Response:
+
+```json
+{ "language": "hi", "voice": "hi-IN-SwaraNeural" }
+```
+
+Detection is local and keyless. It checks Unicode script ranges first
+(Devanagari, Arabic, Cyrillic, Japanese, Chinese, and more), then common
+words for Latin-script languages, including Hinglish.
 
 ### `POST /api/stt?language=auto`
 
@@ -121,6 +143,8 @@ node src/cli.mjs tts "text" \
 node src/cli.mjs stt <audio-file> [--language auto|<code>] [--out prefix]
 ```
 
+- `tts --voice auto` (the default) detects the text language and picks a voice;
+  pass a voice name such as `en-US-AriaNeural` to force one.
 - `stt --out prefix` writes `prefix.txt` and `prefix.srt`.
 - `stt` without `--out` prints the text and SRT to stdout.
 - `stt` prints the detected language when `--language auto` (the default).

@@ -8,6 +8,7 @@ Browser (public/)
    ▼
 Node HTTP server (src/server.mjs, 127.0.0.1:5173)
    ├── TTS: src/tts.mjs ──► src/tags.mjs (auto tags + tag parsing)
+   │            ├──► src/lang.mjs (detect text language for auto voice)
    │            └──► msedge-tts ──► Microsoft Edge Read Aloud ──► MP3 bytes (parts joined)
    └── STT: src/stt.mjs ──► ffmpeg-static (decode to 16 kHz mono)
                           ├► Whisper language detection (auto) ──► language code
@@ -22,7 +23,8 @@ Node HTTP server (src/server.mjs, 127.0.0.1:5173)
 | --- | --- |
 | `src/server.mjs` | HTTP server, static files from `public/`, JSON API, request limits, error handling |
 | `src/tts.mjs` | Lists free Edge voices (`listVoices`) and synthesizes MP3 (`synthesize`) with expression tags |
-| `src/tags.mjs` | Expression tags, prosody values per tag, `autoTagText()` rules and `parseSegments()` |
+| `src/tags.mjs` | Expression tags, prosody values per tag, `autoTagText()` feelings/mood scoring and `parseSegments()` |
+| `src/lang.mjs` | `detectTextLanguage()`: script ranges and common words for text language detection |
 | `src/stt.mjs` | Decodes audio with ffmpeg, detects spoken language, runs local Whisper, splits Hindi audio at silence, normalizes timed segments |
 | `src/hindi.mjs` | `polishHindiText()`: Devanagari spacing, ending punctuation (`।`, `?`), repeated-word cleanup |
 | `src/srt.mjs` | `formatTimestamp`, `buildSrt` (sequential cues, max two lines), `buildTxt` |
@@ -35,10 +37,17 @@ Node HTTP server (src/server.mjs, 127.0.0.1:5173)
 
 1. Page loads: `GET /api/voices` → list of `{name, label, gender, locale}`.
 2. User types text, chooses voice (grouped by language), speed and pitch.
-   The **Auto Add Audio Tags** button calls `POST /api/tag` and writes the tagged
-   text back into the text box, so the user can edit it before generating.
+   The voice list starts with **Auto detect language from text**. While that
+   option is selected, the UI calls `POST /api/detect` as the text changes and
+   shows the detected language and voice. The **Auto Add Audio Tags** button
+   calls `POST /api/tag` and writes the tagged text back into the text box, so
+   the user can edit it before generating.
 3. `POST /api/tts` with `{text, voice, rate, pitch}`; `text` may contain
-   tags like `[excited]` or `[sad]`. The API also accepts `autoTag: true` to tag
+   tags like `[excited]` or `[sad]`. When `voice` is `"auto"` or missing,
+   `resolveVoice()` detects the text language with `detectTextLanguage()` and
+   picks a matching voice (`pickVoiceForLanguage()`), for example Hindi text
+   gives `hi-IN-SwaraNeural`. Response headers include `x-voice`,
+   `x-language` and `x-voice-auto`. The API also accepts `autoTag: true` to tag
    the text on the server.
 4. `synthesize()` parses tags into segments, adds each tag's rate/pitch/volume to
    the user values, and makes one Edge Read Aloud request per tag run. The MP3
@@ -105,6 +114,7 @@ Notes:
 ## Design choices
 
 - **Free and keyless**: Edge Read Aloud for TTS and local Whisper for STT give multi-voice, multi-language output without paid accounts.
+- **Text language detection is rule-based**: `src/lang.mjs` uses Unicode script ranges and common-word scores, so it is fast, offline, and needs no new dependency. It covers the main scripts and common Latin languages, plus Hinglish. Short ambiguous Latin text defaults to English.
 - **Same story as ElevenLabs, different engine**: the request shape stays simple (text + voice + language + speed) so it feels like a minimal ElevenLabs TTS flow, but no ElevenLabs API or key is used.
 - **No framework**: Node built-in `http` plus plain browser JS keeps dependencies small.
 - **STT language auto-detect is done in-app**: Whisper in Transformers.js defaults to English; the app reads the Whisper language tokens itself. Users can still pick a language by hand.

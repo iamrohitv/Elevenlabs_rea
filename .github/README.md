@@ -33,7 +33,8 @@ node src/cli.mjs stt hello.mp3 --language hi      # pick spoken language
 | Path | Purpose |
 | --- | --- |
 | `package.json` | Project metadata and dependencies |
-| `src/tts.mjs` | Free TTS via `msedge-tts` (voices + MP3) |
+| `src/tts.mjs` | Free TTS via `msedge-tts` (voices + MP3), auto voice from text |
+| `src/lang.mjs` | Detect text language for TTS voice selection |
 | `src/stt.mjs` | Free STT via Whisper + `ffmpeg-static` |
 | `src/hindi.mjs` | Hindi transcript punctuation and spacing cleanup |
 | `src/srt.mjs` | SRT/TXT builders and timestamp formatting |
@@ -63,6 +64,7 @@ node src/cli.mjs stt hello.mp3 --language hi      # pick spoken language
 
 - The server binds to `127.0.0.1` by default. Use `HOST=0.0.0.0` only if you understand the risk; there is no auth.
 - TTS uses Microsoft's Edge Read Aloud service, so it needs internet. STT runs locally after the model download.
+- Text-to-speech auto-detects the text language by default (`voice: "auto"`) and picks a matching voice. Pick a voice in the UI or with `--voice` to force one.
 - Speech-to-text auto-detects the spoken language by default; you can also select it in the UI or with `--language`.
 - Hindi uses `onnx-community/whisper-hindi-small-ONNX` with silence splitting and Devanagari punctuation.
 - Set `REA_STT_MODEL` to change the non-Hindi Whisper model, for example `Xenova/whisper-base` (faster, but romanizes Hindi).
