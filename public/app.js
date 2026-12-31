@@ -38,6 +38,12 @@ const languageName = (locale) => {
 };
 
 async function loadVoices() {
+  voiceSelect.innerHTML = "";
+  const autoOption = document.createElement("option");
+  autoOption.value = "auto";
+  autoOption.textContent = "Auto detect language from text";
+  autoOption.selected = true;
+  voiceSelect.append(autoOption);
   try {
     const response = await fetch("/api/voices");
     const data = await response.json();
@@ -50,7 +56,6 @@ async function loadVoices() {
     const locales = [...groups.keys()].sort((a, b) =>
       languageName(a).localeCompare(languageName(b)),
     );
-    voiceSelect.innerHTML = "";
     for (const locale of locales) {
       const group = document.createElement("optgroup");
       group.label = `${languageName(locale)} (${locale})`;
@@ -59,7 +64,6 @@ async function loadVoices() {
         option.value = voice.name;
         const shortName = voice.name.replace(/^[a-z]{2,3}-[A-Za-z]{2,4}-/, "").replace(/Neural$/, "");
         option.textContent = `${shortName} — ${voice.gender.toLowerCase()}`;
-        if (voice.name === data.default) option.selected = true;
         group.append(option);
       }
       voiceSelect.append(group);
@@ -69,6 +73,45 @@ async function loadVoices() {
     setStatus(ttsStatus, `Voice list failed: ${error.message}`, "err");
   }
 }
+
+const ttsDetect = $("tts-detect");
+let detectTimer;
+let detectSeq = 0;
+async function detectVoiceForText() {
+  if (voiceSelect.value !== "auto") {
+    ttsDetect.textContent = "";
+    return;
+  }
+  const text = $("tts-text").value.trim();
+  if (!text) {
+    ttsDetect.textContent = "";
+    return;
+  }
+  const seq = ++detectSeq;
+  try {
+    const response = await fetch("/api/detect", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ text }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (seq !== detectSeq) return;
+    if (!response.ok || !data.voice) {
+      ttsDetect.textContent = "";
+      return;
+    }
+    const short = data.voice.replace(/^[a-z]{2,3}-[A-Za-z]{2,4}-/, "").replace(/Neural$/, "");
+    ttsDetect.textContent = `Detected: ${languageName(data.language)} (${data.language}) — ${short}`;
+  } catch {
+    if (seq === detectSeq) ttsDetect.textContent = "";
+  }
+}
+const scheduleDetect = () => {
+  clearTimeout(detectTimer);
+  detectTimer = setTimeout(detectVoiceForText, 350);
+};
+$("tts-text").addEventListener("input", scheduleDetect);
+voiceSelect.addEventListener("change", detectVoiceForText);
 
 const rateInput = $("tts-rate");
 const pitchInput = $("tts-pitch");
@@ -139,6 +182,9 @@ $("tts-run").addEventListener("click", async () => {
       const data = await response.json().catch(() => ({}));
       throw new Error(data.error || `Request failed (${response.status})`);
     }
+    const usedVoice = response.headers.get("x-voice") || "";
+    const usedLanguage = response.headers.get("x-language") || "";
+    const autoVoice = response.headers.get("x-voice-auto") === "true";
     const blob = await response.blob();
     if (lastAudioUrl) URL.revokeObjectURL(lastAudioUrl);
     lastAudioUrl = URL.createObjectURL(blob);
@@ -146,7 +192,12 @@ $("tts-run").addEventListener("click", async () => {
     $("tts-download").href = lastAudioUrl;
     $("tts-result").classList.remove("hidden");
     $("tts-audio").play().catch(() => {});
-    setStatus(ttsStatus, `MP3 ready (${Math.round(blob.size / 1024)} KB)`, "ok");
+    const autoNote = autoVoice && usedLanguage ? ` · ${languageName(usedLanguage)} voice` : "";
+    setStatus(
+      ttsStatus,
+      `MP3 ready (${Math.round(blob.size / 1024)} KB)${autoNote}${usedVoice ? ` (${usedVoice})` : ""}`,
+      "ok",
+    );
   } catch (error) {
     setStatus(ttsStatus, `TTS failed: ${error.message}`, "err");
   } finally {
@@ -221,4 +272,4 @@ $("stt-download-srt").addEventListener("click", () => {
   if (currentSrt) downloadText("subtitles.srt", currentSrt, "application/x-subrip;charset=utf-8");
 });
 
-loadVoices();
+loadVoices().then(() => detectVoiceForText());
