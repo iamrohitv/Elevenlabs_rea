@@ -1,0 +1,192 @@
+const $ = (id) => document.getElementById(id);
+
+const setStatus = (el, text, kind = "") => {
+  el.textContent = text;
+  el.className = `status${kind ? ` ${kind}` : ""}`;
+};
+
+const switchTab = (name) => {
+  for (const tab of ["tts", "stt"]) {
+    const active = tab === name;
+    $(`tab-${tab}`).classList.toggle("active", active);
+    $(`tab-${tab}`).setAttribute("aria-selected", String(active));
+    const panel = $(`panel-${tab}`);
+    panel.classList.toggle("active", active);
+    panel.hidden = !active;
+  }
+};
+
+$("tab-tts").addEventListener("click", () => switchTab("tts"));
+$("tab-stt").addEventListener("click", () => switchTab("stt"));
+
+// ---------- Text to Speech ----------
+const voiceSelect = $("tts-voice");
+const ttsStatus = $("tts-status");
+let languageNames;
+try {
+  languageNames = new Intl.DisplayNames(["en"], { type: "language" });
+} catch {
+  languageNames = null;
+}
+const languageName = (locale) => {
+  try {
+    const base = locale.split("-")[0];
+    return languageNames?.of(base) || base;
+  } catch {
+    return locale;
+  }
+};
+
+async function loadVoices() {
+  try {
+    const response = await fetch("/api/voices");
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Could not load voices");
+    const groups = new Map();
+    for (const voice of data.voices) {
+      if (!groups.has(voice.locale)) groups.set(voice.locale, []);
+      groups.get(voice.locale).push(voice);
+    }
+    const locales = [...groups.keys()].sort((a, b) =>
+      languageName(a).localeCompare(languageName(b)),
+    );
+    voiceSelect.innerHTML = "";
+    for (const locale of locales) {
+      const group = document.createElement("optgroup");
+      group.label = `${languageName(locale)} (${locale})`;
+      for (const voice of groups.get(locale)) {
+        const option = document.createElement("option");
+        option.value = voice.name;
+        const shortName = voice.name.replace(/^[a-z]{2,3}-[A-Za-z]{2,4}-/, "").replace(/Neural$/, "");
+        option.textContent = `${shortName} — ${voice.gender.toLowerCase()}`;
+        if (voice.name === data.default) option.selected = true;
+        group.append(option);
+      }
+      voiceSelect.append(group);
+    }
+    setStatus(ttsStatus, `${data.count} voices ready`, "ok");
+  } catch (error) {
+    setStatus(ttsStatus, `Voice list failed: ${error.message}`, "err");
+  }
+}
+
+const rateInput = $("tts-rate");
+const pitchInput = $("tts-pitch");
+const updateRateLabel = () => {
+  $("tts-rate-label").textContent = `${rateInput.value > 0 ? "+" : ""}${rateInput.value}%`;
+};
+const updatePitchLabel = () => {
+  $("tts-pitch-label").textContent = `${pitchInput.value > 0 ? "+" : ""}${pitchInput.value}Hz`;
+};
+rateInput.addEventListener("input", updateRateLabel);
+pitchInput.addEventListener("input", updatePitchLabel);
+updateRateLabel();
+updatePitchLabel();
+
+let lastAudioUrl;
+$("tts-run").addEventListener("click", async () => {
+  const text = $("tts-text").value.trim();
+  if (!text) {
+    setStatus(ttsStatus, "Type some text first.", "err");
+    return;
+  }
+  const button = $("tts-run");
+  button.disabled = true;
+  setStatus(ttsStatus, "Generating MP3...");
+  try {
+    const response = await fetch("/api/tts", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        text,
+        voice: voiceSelect.value,
+        rate: `${rateInput.value}%`,
+        pitch: `${pitchInput.value}Hz`,
+      }),
+    });
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(data.error || `Request failed (${response.status})`);
+    }
+    const blob = await response.blob();
+    if (lastAudioUrl) URL.revokeObjectURL(lastAudioUrl);
+    lastAudioUrl = URL.createObjectURL(blob);
+    $("tts-audio").src = lastAudioUrl;
+    $("tts-download").href = lastAudioUrl;
+    $("tts-result").classList.remove("hidden");
+    $("tts-audio").play().catch(() => {});
+    setStatus(ttsStatus, `MP3 ready (${Math.round(blob.size / 1024)} KB)`, "ok");
+  } catch (error) {
+    setStatus(ttsStatus, `TTS failed: ${error.message}`, "err");
+  } finally {
+    button.disabled = false;
+  }
+});
+
+// ---------- Speech to Text ----------
+const sttStatus = $("stt-status");
+const sttFile = $("stt-file");
+let currentTxt = "";
+let currentSrt = "";
+
+const downloadText = (filename, textValue, type) => {
+  const blob = new Blob([textValue], { type });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
+$("stt-run").addEventListener("click", async () => {
+  const file = sttFile.files?.[0];
+  if (!file) {
+    setStatus(sttStatus, "Choose an audio or video file first.", "err");
+    return;
+  }
+  const button = $("stt-run");
+  button.disabled = true;
+  setStatus(sttStatus, `Transcribing ${file.name}... first run downloads the model.`);
+  try {
+    const language = $("stt-language").value;
+    const response = await fetch(`/api/stt?language=${encodeURIComponent(language)}`, {
+      method: "POST",
+      headers: { "content-type": file.type || "application/octet-stream" },
+      body: file,
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
+    currentTxt = data.txt || "";
+    currentSrt = data.srt || "";
+    $("stt-text").value = currentTxt;
+    $("stt-srt").value = currentSrt;
+    $("stt-result").classList.remove("hidden");
+    const seconds = Number(data.duration || 0).toFixed(1);
+    setStatus(sttStatus, `Done: ${seconds}s audio, ${data.segments?.length || 0} caption lines`, "ok");
+    $("stt-meta").textContent = `Model: ${data.model}`;
+  } catch (error) {
+    setStatus(sttStatus, `STT failed: ${error.message}`, "err");
+  } finally {
+    button.disabled = false;
+  }
+});
+
+$("stt-copy-txt").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(currentTxt);
+    setStatus(sttStatus, "TXT copied to clipboard", "ok");
+  } catch {
+    setStatus(sttStatus, "Copy failed; select the text and copy it.", "err");
+  }
+});
+$("stt-download-txt").addEventListener("click", () => {
+  if (currentTxt) downloadText("transcript.txt", currentTxt, "text/plain;charset=utf-8");
+});
+$("stt-download-srt").addEventListener("click", () => {
+  if (currentSrt) downloadText("subtitles.srt", currentSrt, "application/x-subrip;charset=utf-8");
+});
+
+loadVoices();
