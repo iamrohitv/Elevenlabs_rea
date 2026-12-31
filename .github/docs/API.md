@@ -1,0 +1,89 @@
+# API Reference (local app)
+
+Base URL: `http://127.0.0.1:5173` (override with `HOST` and `PORT` env vars).
+
+## HTTP API
+
+### `GET /api/health`
+
+```json
+{ "ok": true, "name": "elevenlabs-rea", "tts": "msedge-tts", "stt": "Xenova/whisper-tiny" }
+```
+
+### `GET /api/voices`
+
+Returns the free Edge Read Aloud voice list.
+
+```json
+{
+  "default": "en-US-AriaNeural",
+  "count": 309,
+  "voices": [
+    { "name": "en-US-AriaNeural", "label": "Microsoft Aria Online (Natural) - English (United States)", "gender": "Female", "locale": "en-US" }
+  ]
+}
+```
+
+### `POST /api/tts`
+
+Request (JSON):
+
+```json
+{
+  "text": "Hello world",
+  "voice": "en-US-AriaNeural",
+  "rate": "+0%",
+  "pitch": "+0Hz",
+  "volume": "+0%"
+}
+```
+
+- `text` required, max 5000 characters.
+- `voice` optional, default `en-US-AriaNeural`.
+- `rate` and `pitch` accept values like `+10%`, `+5Hz`, or plain numbers.
+- Response: `200 audio/mpeg` (MP3 bytes). Errors: `400`/`413`/`500` with `{ "error": "..." }`.
+
+### `POST /api/stt?language=en`
+
+- Body: raw audio/video bytes (max 100 MB), any format ffmpeg can read.
+- `language`: Whisper language code (default `en`).
+- Response:
+
+```json
+{
+  "text": "Testing the HTTP text to speech endpoint.",
+  "txt": "Testing the HTTP text to speech endpoint.\n",
+  "srt": "1\n00:00:00,000 --> 00:00:03,000\nTesting the HTTP text to speech endpoint.\n",
+  "segments": [{ "text": "Testing the HTTP text to speech endpoint.", "start": 0, "end": 3 }],
+  "duration": 3.84,
+  "model": "Xenova/whisper-tiny",
+  "language": "en"
+}
+```
+
+### Static files
+
+`GET /` serves `public/index.html`; `/app.js` and `/style.css` are served from `public/`.
+
+## CLI
+
+```bash
+node src/cli.mjs voices [--json]
+
+node src/cli.mjs tts "text" \
+  [--voice en-US-AriaNeural] [--rate +0%] [--pitch +0Hz] [--volume +0%] \
+  [--out speech.mp3]
+
+node src/cli.mjs stt <audio-file> [--language auto|<code>] [--out prefix]
+```
+
+- `stt --out prefix` writes `prefix.txt` and `prefix.srt`.
+- `stt` without `--out` prints the text and SRT to stdout.
+
+## Environment variables
+
+| Variable | Default | Use |
+| --- | --- | --- |
+| `HOST` | `127.0.0.1` | Bind address |
+| `PORT` | `5173` | Port |
+| `REA_STT_MODEL` | `Xenova/whisper-tiny` | Whisper model id (e.g. `Xenova/whisper-base`) |
