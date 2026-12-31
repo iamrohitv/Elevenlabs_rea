@@ -43,15 +43,11 @@
 
         <div class="actions">
           <button id="tts-run" class="primary">Generate MP3</button>
-          <label class="check"><input id="tts-auto-tag" type="checkbox" checked /> Auto expression tags</label>
+          <button id="tts-tag-btn" class="button" type="button">Auto Add Audio Tags</button>
           <span id="tts-status" class="status">Loading voices...</span>
         </div>
 
         <div id="tts-result" class="result hidden">
-          <div id="tts-tagged-wrap" class="tagged hidden">
-            <span class="tagged-label">Tagged text <span id="tts-tags"></span></span>
-            <p id="tts-tagged"></p>
-          </div>
           <audio id="tts-audio" controls></audio>
           <a id="tts-download" class="button" download="speech.mp3" href="#">Download MP3</a>
         </div>

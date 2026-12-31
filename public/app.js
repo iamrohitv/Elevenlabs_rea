@@ -83,6 +83,37 @@ pitchInput.addEventListener("input", updatePitchLabel);
 updateRateLabel();
 updatePitchLabel();
 
+$("tts-tag-btn").addEventListener("click", async () => {
+  const text = $("tts-text").value.trim();
+  if (!text) {
+    setStatus(ttsStatus, "Type some text first.", "err");
+    return;
+  }
+  const button = $("tts-tag-btn");
+  button.disabled = true;
+  setStatus(ttsStatus, "Adding expression tags...");
+  try {
+    const response = await fetch("/api/tag", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ text }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
+    $("tts-text").value = data.tagged || text;
+    const tags = data.tags || [];
+    setStatus(
+      ttsStatus,
+      tags.length ? `Added tags: ${tags.join(", ")}` : "No expression tags found.",
+      tags.length ? "ok" : "",
+    );
+  } catch (error) {
+    setStatus(ttsStatus, `Auto tag failed: ${error.message}`, "err");
+  } finally {
+    button.disabled = false;
+  }
+});
+
 let lastAudioUrl;
 $("tts-run").addEventListener("click", async () => {
   const text = $("tts-text").value.trim();
@@ -92,29 +123,13 @@ $("tts-run").addEventListener("click", async () => {
   }
   const button = $("tts-run");
   button.disabled = true;
-  const autoTag = $("tts-auto-tag").checked;
-  let tagged = text;
-  let tags = [];
-  setStatus(ttsStatus, autoTag ? "Adding expression tags..." : "Generating MP3...");
+  setStatus(ttsStatus, "Generating MP3...");
   try {
-    if (autoTag) {
-      const tagResponse = await fetch("/api/tag", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ text }),
-      });
-      const tagData = await tagResponse.json().catch(() => ({}));
-      if (tagResponse.ok) {
-        tagged = tagData.tagged || text;
-        tags = tagData.tags || [];
-      }
-    }
-    setStatus(ttsStatus, "Generating MP3...");
     const response = await fetch("/api/tts", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        text: tagged,
+        text,
         voice: voiceSelect.value,
         rate: `${rateInput.value}%`,
         pitch: `${pitchInput.value}Hz`,
@@ -130,15 +145,6 @@ $("tts-run").addEventListener("click", async () => {
     $("tts-audio").src = lastAudioUrl;
     $("tts-download").href = lastAudioUrl;
     $("tts-result").classList.remove("hidden");
-    if (autoTag) {
-      $("tts-tagged").textContent = tagged;
-      $("tts-tags").textContent = tags.length
-        ? `(tags: ${tags.join(", ")})`
-        : "(no expression tags found)";
-      $("tts-tagged-wrap").classList.remove("hidden");
-    } else {
-      $("tts-tagged-wrap").classList.add("hidden");
-    }
     $("tts-audio").play().catch(() => {});
     setStatus(ttsStatus, `MP3 ready (${Math.round(blob.size / 1024)} KB)`, "ok");
   } catch (error) {
