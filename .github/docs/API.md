@@ -38,6 +38,7 @@ Request (JSON):
 {
   "text": "Hello world",
   "voice": "auto",
+  "gender": "any",
   "rate": "+0%",
   "pitch": "+0Hz",
   "volume": "+0%",
@@ -49,15 +50,24 @@ Request (JSON):
 - `voice` optional. `"auto"` (also used when `voice` is missing) detects the
   language of the text and picks a matching voice, for example Hindi text gives
   `hi-IN-SwaraNeural`. A voice name such as `en-US-AriaNeural` keeps that voice.
+- `gender` optional: `"female"`, `"male"`, or `"any"` (default). With an auto
+  voice it picks a matching voice of that gender (Hindi male gives
+  `hi-IN-MadhurNeural`, English male gives `en-US-GuyNeural`). If a language has
+  no voice of that gender, the best voice of the language is used.
   Response headers: `x-voice` (voice used), `x-language` (detected language),
-  `x-voice-auto` (`true` when the voice came from the text).
+  `x-voice-auto` (`true` when the voice came from the text), `x-tags`
+  (valid bracket tags applied to the audio, comma separated).
 - `rate` and `pitch` accept values like `+10%`, `+5Hz`, or plain numbers.
 - `autoTag`: when `true`, expression tags are added automatically before speech.
   The web UI has an **Auto Add Audio Tags** button that calls `POST /api/tag` and
   puts the tagged text into the text box.
 - Expression tags can be written in `text`: `[neutral] [calm] [happy] [excited]
   [sad] [angry] [whisper] [surprised] [scared] [laughs] [sighs]`. Each tag
-  changes speed, pitch and volume for the text after it. Tags are not spoken.
+  changes speed, pitch and volume for the text after it (for example
+  `[excited]` is faster, higher and louder; `[whisper]` is slower, lower and much
+  quieter; `[sad]` is slower, lower and softer). Tags are not spoken. Common
+  aliases work too: `[laugh]`, `[sigh]`, `[surprise]`, `[cry]`, `[fear]`,
+  `[joy]`, `[quiet]`.
 - Response: `200 audio/mpeg` (MP3 bytes). Errors: `400`/`413`/`500` with `{ "error": "..." }`.
 
 ### `POST /api/tag`
@@ -77,23 +87,25 @@ Response:
 }
 ```
 
-Every sentence gets one tag. The API first looks for emotion words in English,
-Hinglish and Hindi (for example `amazing`, `happy`, `वाह`, `गुस्सा`, `दुखी`).
-If a sentence has no cue, the ending decides: `!` gives `excited`, `?` gives
-`surprised`, and anything else gives `neutral`. Existing valid tags are kept.
+Every sentence gets one tag. The API first looks for feeling words in English,
+Hinglish and Hindi (for example `like`, `amazing`, `happy`, `not feeling well`,
+`वाह`, `गुस्सा`, `दुखी`, `पसंद`, `नापसंद`, `ठीक`, `खुश`, `pasand`, `udaas`).
+Feeling words count more than punctuation. If a sentence has no feeling words,
+the punctuation decides: `!` gives `excited`, `?` gives `surprised`, and a
+plain statement gives `calm`. Existing valid tags are kept.
 
 ### `POST /api/detect`
 
 Detects the language of text and returns the matching TTS voice. No audio is made.
 
 ```json
-{ "text": "नमस्ते, आप कैसे हैं?" }
+{ "text": "नमस्ते, आप कैसे हैं?", "gender": "female" }
 ```
 
 Response:
 
 ```json
-{ "language": "hi", "voice": "hi-IN-SwaraNeural" }
+{ "language": "hi", "voice": "hi-IN-SwaraNeural", "gender": "female" }
 ```
 
 Detection is local and keyless. It checks Unicode script ranges first
@@ -137,7 +149,8 @@ words for Latin-script languages, including Hinglish.
 node src/cli.mjs voices [--json]
 
 node src/cli.mjs tts "text" \
-  [--voice en-US-AriaNeural] [--rate +0%] [--pitch +0Hz] [--volume +0%] \
+  [--voice en-US-AriaNeural] [--gender male|female] \
+  [--rate +0%] [--pitch +0Hz] [--volume +0%] \
   [--auto-tag] [--out speech.mp3]
 
 node src/cli.mjs stt <audio-file> [--language auto|<code>] [--out prefix]
@@ -149,6 +162,8 @@ node src/cli.mjs stt <audio-file> [--language auto|<code>] [--out prefix]
 - `stt` without `--out` prints the text and SRT to stdout.
 - `stt` prints the detected language when `--language auto` (the default).
 - `tts --auto-tag` adds expression tags and prints the tagged text.
+- `tts --gender male` or `--gender female` picks a voice of that gender when
+  `--voice auto` is used. It prints `Tags applied: ...` when the text has tags.
 
 ## Environment variables
 

@@ -30,30 +30,36 @@ Node HTTP server (src/server.mjs, 127.0.0.1:5173)
 | `src/srt.mjs` | `formatTimestamp`, `buildSrt` (sequential cues, max two lines), `buildTxt` |
 | `src/cli.mjs` | `voices`, `tts`, `stt` commands for terminal use |
 | `public/index.html` | Two-tab UI: Text to Speech, Speech to Text |
-| `public/app.js` | Calls the API, fills voice list, plays/downloads MP3, downloads TXT/SRT |
+| `public/app.js` | Calls the API, fills voice list with gender filter, shows detected language and applied tags, plays/downloads MP3, downloads TXT/SRT |
 | `public/style.css` | Dark theme, responsive layout |
 
 ## TTS flow
 
 1. Page loads: `GET /api/voices` → list of `{name, label, gender, locale}`.
-2. User types text, chooses voice (grouped by language), speed and pitch.
-   The voice list starts with **Auto detect language from text**. While that
-   option is selected, the UI calls `POST /api/detect` as the text changes and
-   shows the detected language and voice. The **Auto Add Audio Tags** button
+2. User types text, chooses voice (grouped by language), voice gender, speed and
+   pitch. The voice list starts with **Auto detect language from text**, and the
+   gender select (`Any`, `Female`, `Male`) filters the list and the auto voice.
+   While auto is selected, the UI calls `POST /api/detect` as the text changes
+   and shows the detected language and voice. The **Auto Add Audio Tags** button
    calls `POST /api/tag` and writes the tagged text back into the text box, so
    the user can edit it before generating.
-3. `POST /api/tts` with `{text, voice, rate, pitch}`; `text` may contain
+3. `POST /api/tts` with `{text, voice, gender, rate, pitch}`; `text` may contain
    tags like `[excited]` or `[sad]`. When `voice` is `"auto"` or missing,
    `resolveVoice()` detects the text language with `detectTextLanguage()` and
-   picks a matching voice (`pickVoiceForLanguage()`), for example Hindi text
-   gives `hi-IN-SwaraNeural`. Response headers include `x-voice`,
-   `x-language` and `x-voice-auto`. The API also accepts `autoTag: true` to tag
-   the text on the server.
+   picks a matching voice (`pickVoiceForLanguage()`) with the optional gender
+   filter, for example Hindi male text gives `hi-IN-MadhurNeural`. Response
+   headers include `x-voice`, `x-language`, `x-voice-auto` and `x-tags` (the
+   bracket tags applied to the audio). The API also accepts `autoTag: true` to
+   tag the text on the server.
 4. `synthesize()` parses tags into segments, adds each tag's rate/pitch/volume to
    the user values, and makes one Edge Read Aloud request per tag run. The MP3
    parts are joined into one buffer. (Edge rejects 3 or more `<prosody>` nodes in
-   one SSML request, so one request per run is used.)
-5. Server returns `audio/mpeg`. Browser plays it, shows the tagged text and offers **Download MP3**.
+   one SSML request, so one request per run is used.) Tag deltas are strong
+   enough to hear: for example `[excited]` is faster and louder, `[whisper]` is
+   slower and much quieter, and `[sad]` is slower and softer. Tag aliases such as
+   `[laugh]` or `[surprise]` map to the supported tags.
+5. Server returns `audio/mpeg`. Browser plays it, shows the tagged text, the
+   applied tags and offers **Download MP3**.
 
 ## STT flow
 
@@ -118,4 +124,4 @@ Notes:
 - **Same story as ElevenLabs, different engine**: the request shape stays simple (text + voice + language + speed) so it feels like a minimal ElevenLabs TTS flow, but no ElevenLabs API or key is used.
 - **No framework**: Node built-in `http` plus plain browser JS keeps dependencies small.
 - **STT language auto-detect is done in-app**: Whisper in Transformers.js defaults to English; the app reads the Whisper language tokens itself. Users can still pick a language by hand.
-- **Expression tags are best-effort**: Edge Read Aloud has no emotion style. Each tag is mapped to speed, pitch and volume changes; real laughs or sighs are not generated. `<break>` and `<mstts:express-as>` are rejected by the free endpoint.
+- **Expression tags are best-effort**: Edge Read Aloud has no emotion style. Each tag is mapped to larger speed, pitch and volume changes, and the applied tags are reported in `x-tags` and the UI; real laughs or sighs are not generated. `<break>` and `<mstts:express-as>` are rejected by the free endpoint.

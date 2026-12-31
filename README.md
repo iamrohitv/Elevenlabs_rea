@@ -9,12 +9,14 @@ different voices and languages.
 - **Text to Speech → MP3**: 309 free Microsoft Edge voices in 142 languages, no API key.
   The default voice option **Auto detect language from text** detects the text
   language (English, Hindi, Hinglish, Spanish, and more) and picks a matching
-  voice for you. You can still choose a voice, speed and pitch; play and
-  download the MP3.
+  voice for you. Pick **Voice gender** (Any, Female, Male) to filter voices and
+  the auto choice, or choose a voice, speed and pitch; play and download the MP3.
 - **Expression tags on TTS**: write tags like `[excited]`, `[sad]`, `[angry]`,
   `[whisper]`, `[happy]`, `[laughs]` or `[sighs]` in the text, or click
-  **Auto Add Audio Tags** to add them to your text before you generate. Each tag
-  changes speed, pitch and volume for that part of the speech.
+  **Auto Add Audio Tags** to add them from feeling words and sentence mood. Each
+  tag clearly changes speed, pitch and volume for that part of the speech, and
+  the applied tags are shown after generation. Common aliases like `[laugh]` and
+  `[surprise]` also work.
 - **Speech to Text → TXT + SRT**: local Whisper model, free and offline after the
   first download. Upload any audio/video file ffmpeg can read. The spoken
   language is auto-detected by default, or you can pick it by hand. Hindi uses a
@@ -35,6 +37,7 @@ CLI examples:
 ```bash
 node src/cli.mjs tts "Hello from my own free voice." --out hello.mp3
 node src/cli.mjs tts "नमस्ते, आप कैसे हैं?" --out hi.mp3   # auto-picks a Hindi voice
+node src/cli.mjs tts "Hello there" --gender male --out male.mp3  # male voice
 node src/cli.mjs tts "Wow, this is amazing! I am so sad." --auto-tag --out tagged.mp3
 node src/cli.mjs stt hello.mp3 --out hello
 ```
@@ -71,5 +74,6 @@ Start at [.github/README.md](.github/README.md).
   Hindi takes about 10–13 seconds per spoken sentence. Set
   `REA_STT_MODEL=Xenova/whisper-base` for faster non-Hindi runs, but small
   models write Hindi in Latin script.
-- Expression tags are voice changes (speed, pitch, volume). Microsoft Edge
-  Read Aloud has no real laugh, sigh or whisper sound.
+- Expression tags are strong voice changes (speed, pitch, volume): for example
+  `[excited]` is fast and loud, `[whisper]` is slow and quiet. Microsoft Edge
+  Read Aloud has no real laugh, sigh or whisper style.

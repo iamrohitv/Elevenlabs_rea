@@ -48,3 +48,7 @@ Format: `YYYY-MM-DD HH:MM IST` — followed by the conventional commit summary.
 | 00:34 | `fix` | TTS auto-tag: score feeling words in English/Hindi/Hinglish and mood from punctuation instead of falling back to neutral. |
 
 | 00:40 | `feat` | TTS: auto-detect text language and pick a matching voice (`/api/detect`, `voice: "auto"`, UI option and CLI default). |
+
+| 01:05 | `fix` | TTS auto-tag: more feeling words, stronger word score, calm fallback for plain statements. |
+| 01:05 | `fix` | TTS tags: stronger audio change per tag, aliases, applied-tags header and UI/CLI display. |
+| 01:05 | `feat` | TTS: add male/female voice option (`gender`, UI select, CLI `--gender`). |
