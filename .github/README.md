@@ -1,0 +1,69 @@
+# ElevenLabs REA
+
+Free text-to-speech (MP3) and speech-to-text (TXT + SRT) web app. It was built after using **REA** to study how ElevenLabs converts text into speech with different voices and languages.
+
+- **TTS**: Microsoft Edge Read Aloud voices — free, no API key, 309 voices in 142 languages, MP3 output.
+- **STT**: local Whisper model (Transformers.js) — free, no API key, offline after the first model download, TXT + SRT output.
+- **Web UI**: plain HTML/CSS/JS served by a small Node server.
+- **CLI**: scriptable TTS and STT from the terminal.
+
+## Quick start
+
+```bash
+npm install
+npm start
+# open http://127.0.0.1:5173
+```
+
+First STT run downloads the free Whisper model (about 40 MB) into
+`node_modules/@huggingface/transformers/.cache`.
+
+### CLI
+
+```bash
+node src/cli.mjs voices --json
+node src/cli.mjs tts "Hello from my own free voice." --voice en-US-AriaNeural --out hello.mp3
+node src/cli.mjs tts "नमस्ते" --voice hi-IN-SwaraNeural --out hi.mp3
+node src/cli.mjs stt hello.mp3 --out hello        # writes hello.txt + hello.srt
+node src/cli.mjs stt hello.mp3 --language hi      # pick spoken language
+```
+
+## Repository layout
+
+| Path | Purpose |
+| --- | --- |
+| `package.json` | Project metadata and dependencies |
+| `src/tts.mjs` | Free TTS via `msedge-tts` (voices + MP3) |
+| `src/stt.mjs` | Free STT via Whisper + `ffmpeg-static` |
+| `src/srt.mjs` | SRT/TXT builders and timestamp formatting |
+| `src/cli.mjs` | Command line interface |
+| `src/server.mjs` | HTTP server and JSON/audio API |
+| `public/` | Web UI (`index.html`, `app.js`, `style.css`) |
+| `.github/` | Repo guide, docs, templates, policies |
+| `rea/` | Local REA checkout and tooling — **ignored by git** |
+
+## Documentation
+
+- [Change log](docs/CHANGES.md) — every change with IST time and commit type
+- [Work logs](docs/logs/2026-12-31.md) — chronological activity log
+- [Architecture](docs/ARCHITECTURE.md) — components and data flow
+- [ElevenLabs analysis](docs/ELEVENLABS_ANALYSIS.md) — how ElevenLabs does TTS, with REA evidence
+- [API reference](docs/API.md) — local HTTP API and CLI
+- [Contributing](docs/CONTRIBUTING.md) — conventional commits and workflow
+- [Code of conduct](docs/CODE_OF_CONDUCT.md)
+- [Security policy](docs/SECURITY.md)
+- [Support](docs/SUPPORT.md)
+
+## Conventions
+
+- Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/): `feat:`, `fix:`, `docs:`, `chore:`, `refactor:`, `test:`.
+- One commit per task. No large mixed commits.
+- Every change is recorded in [docs/CHANGES.md](docs/CHANGES.md) with its IST time.
+- `rea/` is a local research tool and is not tracked in this repo.
+
+## Notes
+
+- The server binds to `127.0.0.1` by default. Use `HOST=0.0.0.0` only if you understand the risk; there is no auth.
+- TTS uses Microsoft's Edge Read Aloud service, so it needs internet. STT runs locally after the model download.
+- Speech-to-text defaults to English; select the spoken language in the UI (or `--language`) for other languages.
+- Set `REA_STT_MODEL` to use a larger Whisper model, for example `Xenova/whisper-base` (slower, more accurate).
