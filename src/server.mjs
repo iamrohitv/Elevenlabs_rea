@@ -135,7 +135,7 @@ const handleStt = async (req, res) => {
     return;
   }
   const url = new URL(req.url, "http://localhost");
-  const language = url.searchParams.get("language") || "en";
+  const language = url.searchParams.get("language") || "auto";
   const tempFile = join(tmpdir(), `rea-stt-${randomUUID()}.audio`);
   await writeFile(tempFile, audio);
   const result = await transcribeTempFile(tempFile, { language });
@@ -146,7 +146,8 @@ const handleStt = async (req, res) => {
     segments: result.segments,
     duration: result.duration,
     model: result.model,
-    language,
+    language: result.language,
+    languageAuto: result.languageAuto,
   });
 };
 

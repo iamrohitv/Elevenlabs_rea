@@ -166,7 +166,8 @@ $("stt-run").addEventListener("click", async () => {
     $("stt-result").classList.remove("hidden");
     const seconds = Number(data.duration || 0).toFixed(1);
     setStatus(sttStatus, `Done: ${seconds}s audio, ${data.segments?.length || 0} caption lines`, "ok");
-    $("stt-meta").textContent = `Model: ${data.model}`;
+    const languageLabel = `${languageName(data.language)} (${data.language})${data.languageAuto ? ", auto-detected" : ""}`;
+    $("stt-meta").textContent = `Model: ${data.model} · Language: ${languageLabel}`;
   } catch (error) {
     setStatus(sttStatus, `STT failed: ${error.message}`, "err");
   } finally {

@@ -1,10 +1,11 @@
 import { spawn } from "node:child_process";
 import { rm } from "node:fs/promises";
 import ffmpegPath from "ffmpeg-static";
-import { pipeline } from "@huggingface/transformers";
+import { pipeline, Tensor } from "@huggingface/transformers";
 import { buildSrt, buildTxt } from "./srt.mjs";
 
 const SAMPLE_RATE = 16000;
+const DETECT_SECONDS = 30;
 const MODEL_ID = process.env.REA_STT_MODEL || "Xenova/whisper-tiny";
 let transcriberPromise;
 
@@ -94,21 +95,69 @@ function normalizeChunks(result, duration) {
 }
 
 /**
+ * Detect the spoken language with the Whisper model itself.
+ * It reads the first 30 seconds and returns the most likely language code.
+ * @param {Float32Array} samples
+ * @param {Awaited<ReturnType<typeof getTranscriber>>} transcriber
+ * @returns {Promise<string>} language code like "hi" or "en"
+ */
+async function detectLanguage(samples, transcriber) {
+  const { model, processor } = transcriber;
+  const config = model?.generation_config;
+  const langToId = config?.lang_to_id;
+  if (!config?.is_multilingual || !langToId) return "en";
+
+  const limit = SAMPLE_RATE * DETECT_SECONDS;
+  const clip = samples.length > limit ? samples.subarray(0, limit) : samples;
+  const { input_features } = await processor(clip);
+  const startId = BigInt(config.decoder_start_token_id);
+  const decoderInputIds = new Tensor("int64", BigInt64Array.from([startId]), [1, 1]);
+  const output = await model({ input_features, decoder_input_ids: decoderInputIds });
+  const logits = output?.logits ?? output?.[0];
+  const scores = logits?.data;
+  let best = "en";
+  let bestScore = -Infinity;
+  if (scores) {
+    for (const [token, id] of Object.entries(langToId)) {
+      const score = scores[id];
+      if (score > bestScore) {
+        bestScore = score;
+        best = token.replace(/^<\||\|>$/g, "");
+      }
+    }
+  }
+  for (const value of Object.values(output ?? {})) value?.dispose?.();
+  logits?.dispose?.();
+  return best;
+}
+
+/**
  * Transcribe an audio file to text, timed segments, TXT and SRT.
  * @param {string} filePath
- * @param {{language?: string}} [options] language code like "en", or "auto"
- * @returns {Promise<{text: string, txt: string, srt: string, segments: Array<{start: number, end: number, text: string}>, duration: number, model: string}>}
+ * @param {{language?: string}} [options] language code like "en", or "auto" to detect it
+ * @returns {Promise<{text: string, txt: string, srt: string, segments: Array<{start: number, end: number, text: string}>, duration: number, model: string, language: string, languageAuto: boolean}>}
  */
 export async function transcribeFile(filePath, options = {}) {
   const samples = await decodeToSamples(filePath);
   const duration = samples.length / SAMPLE_RATE;
   const transcriber = await getTranscriber();
-  const language = options.language && options.language !== "auto" ? options.language : undefined;
+  const isMultilingual = Boolean(transcriber.model?.generation_config?.is_multilingual);
+  const requested = options.language && options.language !== "auto" ? String(options.language).toLowerCase() : undefined;
+  let language = requested;
+  let languageAuto = false;
+  if (!language) {
+    if (isMultilingual) {
+      language = await detectLanguage(samples, transcriber);
+      languageAuto = true;
+    } else {
+      language = "en";
+    }
+  }
   const result = await transcriber(samples, {
     return_timestamps: true,
     chunk_length_s: 30,
     stride_length_s: 5,
-    ...(language ? { language, task: "transcribe" } : {}),
+    ...(isMultilingual && language ? { language, task: "transcribe" } : {}),
   });
   const segments = normalizeChunks(result, duration);
   const text = String(result?.text ?? segments.map((segment) => segment.text).join(" ")).trim();
@@ -119,6 +168,8 @@ export async function transcribeFile(filePath, options = {}) {
     segments,
     duration,
     model: MODEL_ID,
+    language,
+    languageAuto,
   };
 }
 

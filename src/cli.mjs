@@ -66,11 +66,15 @@ try {
     if (!file) throw new Error("Audio file is required: node src/cli.mjs stt <file>");
     if (!existsSync(file)) throw new Error(`File not found: ${file}`);
     const result = await transcribeFile(file, { language });
+    const languageNote = result.languageAuto
+      ? `language: ${result.language} (auto-detected)`
+      : `language: ${result.language}`;
     if (out) {
       await writeFile(`${out}.txt`, result.txt);
       await writeFile(`${out}.srt`, result.srt);
-      console.log(`Saved ${out}.txt and ${out}.srt`);
+      console.log(`Saved ${out}.txt and ${out}.srt (${languageNote})`);
     } else {
+      console.log(`(${languageNote})`);
       console.log(result.text);
       console.log("\n--- SRT ---\n" + result.srt);
     }
