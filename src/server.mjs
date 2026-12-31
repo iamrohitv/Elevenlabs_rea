@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { listVoices, synthesize, resolveVoice, DEFAULT_VOICE, autoTagText } from "./tts.mjs";
+import { listExpressionTags } from "./tags.mjs";
 import { transcribeTempFile, STT_MODEL, STT_HINDI_MODEL } from "./stt.mjs";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
@@ -109,7 +110,13 @@ const handleTts = async (req, res) => {
   const requestedVoice =
     typeof payload.voice === "string" && payload.voice.trim() ? payload.voice.trim() : "auto";
   const voices = requestedVoice === "auto" ? await getVoices().catch(() => []) : undefined;
-  const resolved = await resolveVoice(text, { voice: requestedVoice, voices });
+  const resolved = await resolveVoice(text, {
+    voice: requestedVoice,
+    gender: payload.gender,
+    voices,
+  });
+  const sourceText = payload.autoTag === true ? autoTagText(text).tagged : text;
+  const appliedTags = listExpressionTags(sourceText);
   const audio = await synthesize(text, {
     voice: resolved.voice,
     voices,
@@ -126,6 +133,7 @@ const handleTts = async (req, res) => {
     "x-voice": resolved.voice,
     "x-language": resolved.language,
     "x-voice-auto": String(resolved.auto),
+    "x-tags": appliedTags.join(","),
   });
   res.end(audio);
 };
@@ -170,8 +178,12 @@ const handleDetect = async (req, res) => {
     return;
   }
   const voices = await getVoices().catch(() => []);
-  const resolved = await resolveVoice(text, { voice: "auto", voices });
-  sendJson(res, 200, { language: resolved.language, voice: resolved.voice });
+  const resolved = await resolveVoice(text, { voice: "auto", gender: payload.gender, voices });
+  sendJson(res, 200, {
+    language: resolved.language,
+    voice: resolved.voice,
+    gender: resolved.gender,
+  });
 };
 
 const handleStt = async (req, res) => {

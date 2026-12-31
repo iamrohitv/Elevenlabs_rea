@@ -5,48 +5,54 @@ import { detectTextLanguage } from "./lang.mjs";
 const DEFAULT_VOICE = "en-US-AriaNeural";
 const VOICE_NAME = /^[A-Za-z0-9-]{4,80}$/;
 
-/** Good default voice per language when the voice is chosen from the text. */
+/** Good default voices per language: [female, male]. Used for auto voice. */
 const PREFERRED_VOICES = {
-  en: "en-US-AriaNeural",
-  hi: "hi-IN-SwaraNeural",
-  mr: "mr-IN-AarohiNeural",
-  bn: "bn-BD-NabanitaNeural",
-  ta: "ta-IN-PallaviNeural",
-  te: "te-IN-ShrutiNeural",
-  gu: "gu-IN-DhwaniNeural",
-  kn: "kn-IN-SapnaNeural",
-  ml: "ml-IN-SobhanaNeural",
-  ur: "ur-PK-UzmaNeural",
-  ar: "ar-SA-ZariyahNeural",
-  fa: "fa-IR-DilaraNeural",
-  he: "he-IL-HilaNeural",
-  es: "es-ES-ElviraNeural",
-  fr: "fr-FR-DeniseNeural",
-  de: "de-DE-KatjaNeural",
-  it: "it-IT-ElsaNeural",
-  pt: "pt-BR-FranciscaNeural",
-  ru: "ru-RU-SvetlanaNeural",
-  uk: "uk-UA-PolinaNeural",
-  ja: "ja-JP-NanamiNeural",
-  ko: "ko-KR-SunHiNeural",
-  zh: "zh-CN-XiaoxiaoNeural",
-  tr: "tr-TR-EmelNeural",
-  id: "id-ID-GadisNeural",
-  ms: "ms-MY-YasminNeural",
-  nl: "nl-NL-ColetteNeural",
-  pl: "pl-PL-ZofiaNeural",
-  sv: "sv-SE-SofieNeural",
-  no: "nb-NO-PernilleNeural",
-  da: "da-DK-ChristelNeural",
-  fi: "fi-FI-NooraNeural",
-  cs: "cs-CZ-VlastaNeural",
-  el: "el-GR-AthinaNeural",
-  hu: "hu-HU-NoemiNeural",
-  ro: "ro-RO-AlinaNeural",
-  vi: "vi-VN-HoaiMyNeural",
-  th: "th-TH-PremwadeeNeural",
-  ca: "ca-ES-JoanaNeural",
-  hr: "hr-HR-GabrijelaNeural",
+  en: ["en-US-AriaNeural", "en-US-GuyNeural"],
+  hi: ["hi-IN-SwaraNeural", "hi-IN-MadhurNeural"],
+  mr: ["mr-IN-AarohiNeural", "mr-IN-ManoharNeural"],
+  bn: ["bn-BD-NabanitaNeural", "bn-BD-PradeepNeural"],
+  ta: ["ta-IN-PallaviNeural", "ta-IN-ValluvarNeural"],
+  te: ["te-IN-ShrutiNeural", "te-IN-MohanNeural"],
+  gu: ["gu-IN-DhwaniNeural", "gu-IN-NiranjanNeural"],
+  kn: ["kn-IN-SapnaNeural", "kn-IN-GaganNeural"],
+  ml: ["ml-IN-SobhanaNeural", "ml-IN-MidhunNeural"],
+  ur: ["ur-PK-UzmaNeural", "ur-PK-AsadNeural"],
+  ar: ["ar-SA-ZariyahNeural", "ar-SA-HamedNeural"],
+  fa: ["fa-IR-DilaraNeural", "fa-IR-FaridNeural"],
+  he: ["he-IL-HilaNeural", "he-IL-AvriNeural"],
+  es: ["es-ES-ElviraNeural", "es-ES-AlvaroNeural"],
+  fr: ["fr-FR-DeniseNeural", "fr-FR-HenriNeural"],
+  de: ["de-DE-KatjaNeural", "de-DE-ConradNeural"],
+  it: ["it-IT-ElsaNeural", "it-IT-DiegoNeural"],
+  pt: ["pt-BR-FranciscaNeural", "pt-BR-AntonioNeural"],
+  ru: ["ru-RU-SvetlanaNeural", "ru-RU-DmitryNeural"],
+  uk: ["uk-UA-PolinaNeural", "uk-UA-OstapNeural"],
+  ja: ["ja-JP-NanamiNeural", "ja-JP-KeitaNeural"],
+  ko: ["ko-KR-SunHiNeural", "ko-KR-InJoonNeural"],
+  zh: ["zh-CN-XiaoxiaoNeural", "zh-CN-YunxiNeural"],
+  tr: ["tr-TR-EmelNeural", "tr-TR-AhmetNeural"],
+  id: ["id-ID-GadisNeural", "id-ID-ArdiNeural"],
+  ms: ["ms-MY-YasminNeural", "ms-MY-OsmanNeural"],
+  nl: ["nl-NL-ColetteNeural", "nl-NL-MaartenNeural"],
+  pl: ["pl-PL-ZofiaNeural", "pl-PL-MarekNeural"],
+  sv: ["sv-SE-SofieNeural", "sv-SE-MattiasNeural"],
+  no: ["nb-NO-PernilleNeural", "nb-NO-FinnNeural"],
+  da: ["da-DK-ChristelNeural", "da-DK-JeppeNeural"],
+  fi: ["fi-FI-NooraNeural", "fi-FI-HarriNeural"],
+  cs: ["cs-CZ-VlastaNeural", "cs-CZ-AntoninNeural"],
+  el: ["el-GR-AthinaNeural", "el-GR-NestorasNeural"],
+  hu: ["hu-HU-NoemiNeural", "hu-HU-TamasNeural"],
+  ro: ["ro-RO-AlinaNeural", "ro-RO-EmilNeural"],
+  vi: ["vi-VN-HoaiMyNeural", "vi-VN-NamMinhNeural"],
+  th: ["th-TH-PremwadeeNeural", "th-TH-NiwatNeural"],
+  ca: ["ca-ES-JoanaNeural", "ca-ES-EnricNeural"],
+  hr: ["hr-HR-GabrijelaNeural", "hr-HR-SreckoNeural"],
+};
+
+/** Return "male" or "female", or "" for any voice. */
+const normalizeGender = (value) => {
+  const text = String(value ?? "").trim().toLowerCase();
+  return text === "male" || text === "female" ? text : "";
 };
 
 const escapeXml = (text) =>
@@ -119,39 +125,55 @@ export async function listVoices() {
 /**
  * Pick a voice that speaks a language, using a preferred voice first and then
  * any voice with a matching locale (for example "hi-IN-..." for "hi").
- * @param {Array<{name: string, locale?: string}>} voices
+ * An optional gender ("male" or "female") filters the voices.
+ * @param {Array<{name: string, locale?: string, gender?: string}>} voices
  * @param {string} language ISO 639-1 code like "hi"
+ * @param {string} [gender] "male", "female" or empty for any
  * @returns {string|null}
  */
-export function pickVoiceForLanguage(voices, language) {
+export function pickVoiceForLanguage(voices, language, gender) {
   const list = Array.isArray(voices) ? voices : [];
   const code = String(language ?? "").toLowerCase();
   if (!code) return null;
-  const preferred = PREFERRED_VOICES[code];
-  if (preferred && list.some((voice) => voice.name === preferred)) return preferred;
-  const match = list.find((voice) =>
+  const wanted = normalizeGender(gender);
+  const matchesGender = (voice) => !wanted || String(voice.gender ?? "").toLowerCase() === wanted;
+  const candidates = list.filter((voice) =>
     String(voice.locale ?? "")
       .toLowerCase()
       .startsWith(`${code}-`),
   );
-  return match?.name ?? null;
+  if (candidates.length === 0) return null;
+  const pool = wanted ? candidates.filter(matchesGender) : candidates;
+  for (const name of PREFERRED_VOICES[code] ?? []) {
+    const match = pool.find((voice) => voice.name === name);
+    if (match) return match.name;
+  }
+  if (pool.length > 0) return pool[0].name;
+  // No voice of the wanted gender for this language: use the best language voice.
+  for (const name of PREFERRED_VOICES[code] ?? []) {
+    const match = candidates.find((voice) => voice.name === name);
+    if (match) return match.name;
+  }
+  return candidates[0].name;
 }
 
 /**
  * Resolve the voice for some text. "auto" (or no voice) detects the language
- * of the text and picks a matching voice.
+ * of the text and picks a matching voice, with an optional gender filter.
  * @param {string} text
- * @param {{voice?: string, voices?: Array<{name: string, locale?: string}>}} [options]
- * @returns {Promise<{voice: string, language: string, auto: boolean}>}
+ * @param {{voice?: string, gender?: string, voices?: Array<{name: string, locale?: string, gender?: string}>}} [options]
+ * @returns {Promise<{voice: string, language: string, gender: string, auto: boolean}>}
  */
 export async function resolveVoice(text, options = {}) {
   const requested = typeof options.voice === "string" ? options.voice.trim() : "";
+  const gender = normalizeGender(options.gender);
   const { language } = detectTextLanguage(text);
   if (requested && requested !== "auto") {
-    return { voice: requested, language, auto: false };
+    return { voice: requested, language, gender, auto: false };
   }
   const voices = options.voices ?? (await listVoices());
-  return { voice: pickVoiceForLanguage(voices, language) || DEFAULT_VOICE, language, auto: true };
+  const voice = pickVoiceForLanguage(voices, language, gender) || DEFAULT_VOICE;
+  return { voice, language, gender, auto: true };
 }
 
 /**
@@ -161,7 +183,7 @@ export async function resolveVoice(text, options = {}) {
  * Each tagged part is spoken with its own rate, pitch and volume, and the
  * MP3 parts are joined into one file.
  * @param {string} text
- * @param {{voice?: string, voices?: Array<{name: string, locale?: string}>, rate?: string|number, pitch?: string|number, volume?: string|number, autoTag?: boolean}} [options]
+ * @param {{voice?: string, gender?: string, voices?: Array<{name: string, locale?: string, gender?: string}>, rate?: string|number, pitch?: string|number, volume?: string|number, autoTag?: boolean}} [options]
  * @returns {Promise<Buffer>} MP3 audio bytes
  */
 export async function synthesize(text, options = {}) {
@@ -171,7 +193,7 @@ export async function synthesize(text, options = {}) {
   let voice = options.voice || DEFAULT_VOICE;
   if (voice === "auto") {
     voice = (
-      await resolveVoice(text, { voice: "auto", voices: options.voices })
+      await resolveVoice(text, { voice: "auto", gender: options.gender, voices: options.voices })
     ).voice;
   }
   if (!VOICE_NAME.test(voice)) {
