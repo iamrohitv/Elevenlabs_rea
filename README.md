@@ -56,6 +56,23 @@ node src/cli.mjs tts "[thoughtful] Hello there. [whisper] Keep it down." --engin
 node src/cli.mjs stt hello.mp3 --out hello
 ```
 
+## Deploy on Vercel
+
+Live app: https://vani-studio-blush.vercel.app (Vercel project `vani-studio`).
+
+- `src/server.mjs` is the Vercel Node server entrypoint. It exports the
+  default HTTP server; Vercel starts it. Locally the same file listens on
+  `127.0.0.1:5173`.
+- `vercel.json` sets a 120 s function limit, includes `ffmpeg-static`, and
+  serves `/` from `public/index.html`. `.vercelignore` skips `rea/`, `.cache/`
+  and `.github/` on upload.
+- Set `GEMINI_API_KEY` in the Vercel project environment (Production and
+  Preview). Without it the app uses Edge voices.
+- TTS works on Vercel with both Gemini and Edge. STT stays local only: the
+  Whisper model does not fit in a Vercel function, so `/api/stt` returns 503
+  on Vercel. Run `npm start` on your computer for STT.
+- Deploy again with `vercel deploy --prod --yes`.
+
 ## How it works
 
 - ElevenLabs flow (from REA research): `POST /v1/text-to-speech/{voice_id}` with

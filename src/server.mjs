@@ -7,7 +7,6 @@ import { fileURLToPath } from "node:url";
 import { listVoices, synthesize, resolveVoice, resolveTtsEngine, DEFAULT_VOICE, autoTagText } from "./tts.mjs";
 import { GEMINI_DEFAULT_VOICE, GEMINI_MODEL, geminiAvailable } from "./gemini.mjs";
 import { listExpressionTags } from "./tags.mjs";
-import { transcribeTempFile, STT_MODEL, STT_HINDI_MODEL } from "./stt.mjs";
 
 try {
   process.loadEnvFile();
@@ -22,6 +21,8 @@ const PORT = Number(process.env.PORT || 5173);
 const MAX_TTS_TEXT = 5000;
 const MAX_JSON_BYTES = 64 * 1024;
 const MAX_AUDIO_BYTES = 100 * 1024 * 1024;
+const STT_MODEL_NAME = process.env.REA_STT_MODEL || "Xenova/whisper-small";
+const STT_HINDI_MODEL_NAME = process.env.REA_STT_HINDI_MODEL || "onnx-community/whisper-hindi-small-ONNX";
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -207,6 +208,13 @@ const handleDetect = async (req, res) => {
 };
 
 const handleStt = async (req, res) => {
+  if (process.env.VERCEL) {
+    sendJson(res, 503, {
+      error:
+        "Speech to text runs only in the local app (npm start). The local Whisper model is too large for Vercel. Text to speech works here.",
+    });
+    return;
+  }
   const contentType = req.headers["content-type"] || "application/octet-stream";
   if (contentType.startsWith("application/json")) {
     sendJson(res, 415, { error: "Send the audio file as the raw request body." });
@@ -221,6 +229,9 @@ const handleStt = async (req, res) => {
   const language = url.searchParams.get("language") || "auto";
   const tempFile = join(tmpdir(), `rea-stt-${randomUUID()}.audio`);
   await writeFile(tempFile, audio);
+  // Keep the heavy Whisper import out of the Vercel function bundle.
+  const sttModule = "./" + "stt.mjs";
+  const { transcribeTempFile } = await import(sttModule);
   const result = await transcribeTempFile(tempFile, { language });
   sendJson(res, 200, {
     text: result.text,
@@ -234,7 +245,7 @@ const handleStt = async (req, res) => {
   });
 };
 
-const server = createServer(async (req, res) => {
+export const handleRequest = async (req, res) => {
   const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
   try {
     if (req.method === "GET" && url.pathname === "/api/health") {
@@ -246,8 +257,10 @@ const server = createServer(async (req, res) => {
         ttsDefault: resolveTtsEngine("auto") === "gemini" ? "gemini" : "msedge-tts",
         gemini: geminiAvailable(),
         geminiModel: GEMINI_MODEL,
-        stt: STT_MODEL,
-        sttHindi: STT_HINDI_MODEL,
+        stt: STT_MODEL_NAME,
+        sttHindi: STT_HINDI_MODEL_NAME,
+        sttRemote: !process.env.VERCEL,
+        platform: process.env.VERCEL ? "vercel" : "local",
       });
       return;
     }
@@ -292,9 +305,11 @@ const server = createServer(async (req, res) => {
       res.end();
     }
   }
-});
+};
 
-server.listen(PORT, HOST, () => {
+export const server = createServer(handleRequest);
+
+const onListen = () => {
   const activeEngine = resolveTtsEngine("auto");
   console.log(`REA free TTS + STT app: http://${HOST}:${PORT}`);
   console.log(
@@ -303,4 +318,11 @@ server.listen(PORT, HOST, () => {
       : "TTS: Microsoft Edge Read Aloud (MP3, many voices/languages). Set GEMINI_API_KEY in .env to use Gemini",
   );
   console.log("STT: local Whisper via Transformers.js (TXT + SRT)");
-});
+};
+
+// Vercel starts the exported default server itself; local mode listens here.
+if (!process.env.VERCEL) {
+  server.listen(PORT, HOST, onListen);
+}
+
+export default server;

@@ -1,0 +1,7 @@
+rea
+.cache
+node_modules
+.github
+.env
+.env.*
+!.env.example

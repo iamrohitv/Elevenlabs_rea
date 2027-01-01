@@ -9,3 +9,6 @@ npm-debug.log*
 
 # Local secrets (Gemini API key)
 .env
+
+.vercel
+.env*

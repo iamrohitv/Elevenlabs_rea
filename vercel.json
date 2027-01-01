@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "src/server.mjs": {
+      "maxDuration": 120,
+      "includeFiles": "node_modules/ffmpeg-static/**"
+    }
+  },
+  "rewrites": [{ "source": "/", "destination": "/index.html" }]
+}
