@@ -55,3 +55,5 @@ Format: `YYYY-MM-DD HH:MM IST` — followed by the conventional commit summary.
 | 08:45 | `feat` | TTS: ElevenLabs v3-style audio tags with inline clause-level auto placement, 27 new tags, pause tags `[pause]`/`[short pause]`/`[long pause]` and new feeling-word rules in English/Hindi/Hinglish. |
 | 08:45 | `fix` | TTS tagged audio: trim Edge boundary silence, join tagged PCM parts with a 120 ms gap, and encode once so mid-sentence tags no longer create long silences. |
 | 08:45 | `docs` | Update UI hint, API, architecture, README and work log for ElevenLabs-style audio tags and smooth joins. |
+| 09:06 | `fix` | TTS auto-tag: narrative tag placement with `[short pause]` between sentences, plain sentences stay untagged (no `[calm]` spam), em-dash quote splitting, `[whisper]` on quoted mystery lines, `[thoughtful]` on thinking/calls, `[exhales sharply]` on decisions, `[surprised]` on `दूसरी बार`; add tags `exhales sharply`, `inhales deeply`, `clears throat`, `sniffs`, `coughs`. |
+| 09:06 | `docs` | Update UI hint, API, architecture, README and work log for narrative auto-tag placement and new tags. |

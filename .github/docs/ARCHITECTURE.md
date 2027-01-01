@@ -61,8 +61,12 @@ Node HTTP server (src/server.mjs, 127.0.0.1:5173)
    hear: for example `[excited]` is faster and louder, `[whisper]` is slower and
    much quieter, and `[sad]` is slower and softer. The tag set follows ElevenLabs
    v3 audio tags (for example `[curious]`, `[sarcastic]`, `[nervous]`, `[tired]`,
-   `[crying]`, `[pause]`), and aliases such as `[laugh]` or `[surprise]` map to
-   the supported tags.
+   `[crying]`, `[exhales sharply]`, `[pause]`), and aliases such as `[laugh]` or
+   `[surprise]` map to the supported tags. Auto-tag adds `[short pause]` before
+   plain sentences, keeps plain narrative sentences untagged, and places
+   narrative cues (`[thoughtful]`, `[whisper]`, `[exhales sharply]`,
+   `[surprised]`) before the matching clause, including quoted speech after an
+   em dash.
 5. Server returns `audio/mpeg`. Browser plays it, shows the tagged text, the
    applied tags and offers **Download MP3**.
 

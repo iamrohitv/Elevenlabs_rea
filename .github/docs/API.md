@@ -68,12 +68,13 @@ Request (JSON):
   [dramatic] [crying] [disgusted] [relieved] [disappointed] [shy] [flirty]
   [serious] [warm] [proud] [hopeful] [embarrassed] [thoughtful] [confused]
   [annoyed] [frustrated] [yelling] [shouting] [gasps] [chuckles] [giggles]
-  [yawns] [groans]`. Each tag changes speed, pitch and volume for the text after
+  [yawns] [groans] [exhales sharply] [inhales deeply] [clears throat] [sniffs]
+  [coughs]`. Each tag changes speed, pitch and volume for the text after
   it (for example `[excited]` is faster, higher and louder; `[whisper]` is slower,
   lower and much quieter; `[sad]` is slower, lower and softer; `[curious]` is
   lighter and higher). Tags are not spoken. Common aliases work too: `[laugh]`,
   `[sigh]`, `[surprise]`, `[cry]`, `[fear]`, `[joy]`, `[quiet]`, `[whispers]`,
-  `[chuckle]`, `[giggle]`.
+  `[chuckle]`, `[giggle]`, `[exhale]`, `[breathes out]`, `[inhale]`.
 - Pause tags insert real silence: `[pause]` (350 ms), `[short pause]` (180 ms),
   `[long pause]` (800 ms). Aliases: `[shortpause]`, `[longpause]`, `[silence]`.
 - Tagged speech is joined smoothly: extra Edge silence at each tag boundary is
@@ -100,15 +101,18 @@ Response:
 The tag goes right before the clause that has the feeling, like ElevenLabs v3
 audio tags, not only at the start of the sentence. For example
 `"I went to the market and I was so happy to see him."` becomes
-`"I went to the market and [happy] I was so happy to see him."` A sentence with
-no feeling words gets one tag at the start. The API looks for feeling words in
-English, Hinglish and Hindi for many tags (`happy`, `sad`, `excited`, `angry`,
-`whisper`, `curious`, `sarcastic`, `nervous`, `confident`, `playful`, `tired`,
-`bored`, `crying`, `disgusted`, `relieved`, `disappointed`, `shy`, `proud`,
-`hopeful`, `confused`, `annoyed`, `frustrated`, `yelling`, ...). Feeling words
-count more than punctuation. If a clause has no feeling words, the punctuation
-decides: `!` gives `excited`, `?` gives `surprised`, `...` gives `calm`, and a
-plain sentence gives `calm`. Existing valid tags are kept.
+`"I went to the market and [happy] I was so happy to see him."` The API looks
+for feeling words and narrative cues in English, Hinglish and Hindi for many
+tags (`happy`, `sad`, `excited`, `angry`, `whisper`, `curious`, `sarcastic`,
+`nervous`, `confident`, `playful`, `tired`, `bored`, `crying`, `disgusted`,
+`relieved`, `disappointed`, `shy`, `proud`, `hopeful`, `confused`, `annoyed`,
+`frustrated`, `yelling`, `thoughtful`, `surprised`, `exhales sharply`, ...).
+A quoted mystery line after an em dash gets `[whisper]`; a decision or
+resignation gets `[exhales sharply]`; `दूसरी बार` / `second time` gets
+`[surprised]`; calling someone or thinking gets `[thoughtful]`.
+Between sentences, `[short pause]` is added before every sentence that does
+not start with a tag. Plain sentences stay untagged. Punctuation adds a tag
+only for `!` (`excited`) and `?` (`surprised`). Existing valid tags are kept.
 
 ### `POST /api/detect`
 

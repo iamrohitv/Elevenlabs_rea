@@ -13,12 +13,14 @@ different voices and languages.
   the auto choice, or choose a voice, speed and pitch; play and download the MP3.
 - **Audio tags on TTS (ElevenLabs v3 style)**: write tags like `[excited]`,
   `[sad]`, `[angry]`, `[whisper]`, `[curious]`, `[sarcastic]`, `[nervous]`,
-  `[tired]`, `[crying]`, `[proud]`, `[pause]` right before the words to change,
-  or click **Auto Add Audio Tags** to place them before the matching clause.
-  Each tag clearly changes speed, pitch and volume for that part of the speech,
-  pause tags add real silence, and tagged speech joins with short natural gaps.
-  The applied tags are shown after generation. Common aliases like `[laugh]`,
-  `[whisper]` and `[surprise]` also work.
+  `[tired]`, `[crying]`, `[proud]`, `[exhales sharply]`, `[short pause]` right
+  before the words to change, or click **Auto Add Audio Tags** to place them
+  before the matching clause. Auto-tag adds `[short pause]` between sentences
+  and keeps plain narrative sentences untagged. Each tag clearly changes speed,
+  pitch and volume for that part of the speech, pause tags add real silence, and
+  tagged speech joins with short natural gaps. The applied tags are shown after
+  generation. Common aliases like `[laugh]`, `[whisper]` and `[surprise]` also
+  work.
 - **Speech to Text → TXT + SRT**: local Whisper model, free and offline after the
   first download. Upload any audio/video file ffmpeg can read. The spoken
   language is auto-detected by default, or you can pick it by hand. Hindi uses a

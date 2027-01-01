@@ -65,7 +65,7 @@ node src/cli.mjs stt hello.mp3 --language hi      # pick spoken language
 - The server binds to `127.0.0.1` by default. Use `HOST=0.0.0.0` only if you understand the risk; there is no auth.
 - TTS uses Microsoft's Edge Read Aloud service, so it needs internet. STT runs locally after the model download.
 - Text-to-speech auto-detects the text language by default (`voice: "auto"`) and picks a matching voice. Use **Voice gender** (`--gender male|female`) to filter voices and the auto choice; pick a voice in the UI or with `--voice` to force one.
-- Audio tags (ElevenLabs v3 style) change speed, pitch and volume strongly; auto-tag places them before the matching clause. Pause tags add real silence. The applied tags appear in the UI and the `x-tags` response header.
+- Audio tags (ElevenLabs v3 style) change speed, pitch and volume strongly; auto-tag places them before the matching clause and adds `[short pause]` between sentences. Pause tags add real silence. The applied tags appear in the UI and the `x-tags` response header.
 - Speech-to-text auto-detects the spoken language by default; you can also select it in the UI or with `--language`.
 - Hindi uses `onnx-community/whisper-hindi-small-ONNX` with silence splitting and Devanagari punctuation.
 - Set `REA_STT_MODEL` to change the non-Hindi Whisper model, for example `Xenova/whisper-base` (faster, but romanizes Hindi).
