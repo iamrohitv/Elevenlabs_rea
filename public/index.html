@@ -28,7 +28,8 @@
         </div>
       </aside>
 
-      <main class="shell">
+      <a class="skip-link" href="#main-content">Skip to content</a>
+      <main id="main-content" class="shell" tabindex="-1">
         <section id="panel-tts" class="panel active" role="tabpanel" aria-labelledby="tab-tts">
           <header class="panel-head">
             <div>
@@ -36,7 +37,7 @@
               <p class="sub">Turn your script into natural speech with real emotion tags.</p>
             </div>
             <div class="head-meta">
-              <span id="engine-badge" class="engine-badge"><span class="pulse"></span><span id="engine-badge-text">Checking engine…</span></span>
+              <span id="engine-badge" class="engine-badge"><span class="pulse" aria-hidden="true"></span><span id="engine-badge-text">Checking engine…</span></span>
               <span class="head-badge">Text → MP3</span>
             </div>
           </header>
@@ -44,8 +45,8 @@
           <div class="workspace">
             <div class="card editor-card">
               <div class="card-bar">
-                <span class="card-title"><span class="dot"></span> Script</span>
-                <span class="count"><span id="tts-count">0</span> / 5000</span>
+                <span class="card-title"><span class="dot" aria-hidden="true"></span> Script</span>
+                <span class="count"><span id="tts-count" aria-live="polite">0</span> / 5000</span>
               </div>
 
               <textarea id="tts-text" rows="8" maxlength="5000" placeholder="Type or paste text to convert into speech...">Hello! This is a free voice test. It speaks many languages with different voices.</textarea>
@@ -99,7 +100,7 @@
 
               <div id="tts-result" class="result hidden">
                 <div class="result-head">
-                  <span class="card-title"><span class="dot accent"></span> Your audio</span>
+                  <span class="card-title"><span class="dot accent" aria-hidden="true"></span> Your audio</span>
                   <a id="tts-download" class="button small" download="speech.mp3" href="#">Download MP3</a>
                 </div>
                 <div class="player">
@@ -114,18 +115,18 @@
 
               <label class="field">
                 <span>Engine</span>
-                <select id="tts-engine">
+                <select id="tts-engine" aria-describedby="engine-hint">
                   <option value="auto" selected>Auto (Gemini if key is set, else Edge)</option>
                   <option value="gemini">Gemini (real audio tags)</option>
                   <option value="edge">Edge (free, no key)</option>
                 </select>
-                <small class="hint">Gemini needs a free GEMINI_API_KEY in .env.</small>
+                <small class="hint" id="engine-hint">Gemini needs a free GEMINI_API_KEY in .env.</small>
               </label>
 
               <label class="field">
                 <span>Voice</span>
-                <select id="tts-voice"></select>
-                <small id="tts-detect" class="hint"></small>
+                <select id="tts-voice" aria-describedby="tts-detect"></select>
+                <small id="tts-detect" class="hint" aria-live="polite"></small>
               </label>
 
               <div class="field-grid">
@@ -149,14 +150,14 @@
 
               <div class="status-box">
                 <span class="status-label">Status</span>
-                <span id="tts-status" class="status">Loading voices...</span>
+                <span id="tts-status" class="status" role="status" aria-live="polite" aria-atomic="true">Loading voices...</span>
               </div>
             </aside>
           </div>
 
           <section class="card takes-card" aria-labelledby="takes-title">
             <div class="card-bar">
-              <span class="card-title" id="takes-title"><span class="dot accent"></span> Recent takes</span>
+              <span class="card-title" id="takes-title"><span class="dot accent" aria-hidden="true"></span> Recent takes</span>
               <button id="takes-clear" class="button small" type="button" hidden>Clear all</button>
             </div>
             <div id="tts-takes" class="takes">
