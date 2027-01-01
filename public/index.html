@@ -27,6 +27,15 @@
         </label>
 
         <div class="row">
+          <label class="field">
+            <span>TTS engine</span>
+            <select id="tts-engine">
+              <option value="auto" selected>Auto (Gemini if key is set, else Edge)</option>
+              <option value="gemini">Gemini (real audio tags)</option>
+              <option value="edge">Edge (free, no key)</option>
+            </select>
+            <small class="hint">Gemini needs a free GEMINI_API_KEY in .env.</small>
+          </label>
           <label class="field grow">
             <span>Voice (grouped by language)</span>
             <select id="tts-voice"></select>
@@ -138,7 +147,7 @@
       </section>
 
       <footer class="foot">
-        <span>TTS: Microsoft Edge Read Aloud voices (free, no key)</span>
+        <span>TTS: Gemini (real audio tags, free key) or Microsoft Edge voices (no key)</span>
         <span>STT: local Whisper model (free, no key)</span>
       </footer>
     </main>

@@ -22,8 +22,10 @@ $("tab-stt").addEventListener("click", () => switchTab("stt"));
 // ---------- Text to Speech ----------
 const voiceSelect = $("tts-voice");
 const genderSelect = $("tts-gender");
+const engineSelect = $("tts-engine");
 const ttsStatus = $("tts-status");
 let allVoices = [];
+let activeEngine = "edge";
 let languageNames;
 try {
   languageNames = new Intl.DisplayNames(["en"], { type: "language" });
@@ -58,12 +60,16 @@ function renderVoices() {
   );
   for (const locale of locales) {
     const group = document.createElement("optgroup");
-    group.label = `${languageName(locale)} (${locale})`;
+    group.label = locale === "multi" ? "Gemini voices (all languages)" : `${languageName(locale)} (${locale})`;
     for (const voice of groups.get(locale)) {
       const option = document.createElement("option");
       option.value = voice.name;
-      const shortName = voice.name.replace(/^[a-z]{2,3}-[A-Za-z]{2,4}-/, "").replace(/Neural$/, "");
-      option.textContent = `${shortName} — ${voice.gender.toLowerCase()}`;
+      if (voice.locale === "multi") {
+        option.textContent = voice.label;
+      } else {
+        const shortName = voice.name.replace(/^[a-z]{2,3}-[A-Za-z]{2,4}-/, "").replace(/Neural$/, "");
+        option.textContent = `${shortName} — ${voice.gender.toLowerCase()}`;
+      }
       group.append(option);
     }
     voiceSelect.append(group);
@@ -75,16 +81,25 @@ function renderVoices() {
 async function loadVoices() {
   renderVoices();
   try {
-    const response = await fetch("/api/voices");
+    const response = await fetch(`/api/voices?engine=${encodeURIComponent(engineSelect.value)}`);
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Could not load voices");
+    activeEngine = data.engine || "edge";
     allVoices = data.voices;
     renderVoices();
-    setStatus(ttsStatus, `${data.count} voices ready`, "ok");
+    const engineLabel = activeEngine === "gemini" ? "Gemini" : "Edge";
+    setStatus(ttsStatus, `${data.count} ${engineLabel} voices ready`, "ok");
   } catch (error) {
     setStatus(ttsStatus, `Voice list failed: ${error.message}`, "err");
   }
 }
+
+engineSelect.addEventListener("change", async () => {
+  allVoices = [];
+  renderVoices();
+  await loadVoices();
+  detectVoiceForText();
+});
 
 const ttsDetect = $("tts-detect");
 let detectTimer;
@@ -104,7 +119,7 @@ async function detectVoiceForText() {
     const response = await fetch("/api/detect", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ text, gender: genderSelect.value }),
+      body: JSON.stringify({ text, gender: genderSelect.value, engine: engineSelect.value }),
     });
     const data = await response.json().catch(() => ({}));
     if (seq !== detectSeq) return;
@@ -189,6 +204,7 @@ $("tts-run").addEventListener("click", async () => {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         text,
+        engine: engineSelect.value,
         voice: voiceSelect.value,
         gender: genderSelect.value,
         rate: `${rateInput.value}%`,
@@ -200,6 +216,7 @@ $("tts-run").addEventListener("click", async () => {
       throw new Error(data.error || `Request failed (${response.status})`);
     }
     const usedVoice = response.headers.get("x-voice") || "";
+    const usedEngine = response.headers.get("x-engine") || "";
     const usedLanguage = response.headers.get("x-language") || "";
     const autoVoice = response.headers.get("x-voice-auto") === "true";
     const appliedTags = response.headers.get("x-tags") || "";
@@ -212,9 +229,10 @@ $("tts-run").addEventListener("click", async () => {
     $("tts-audio").play().catch(() => {});
     const autoNote = autoVoice && usedLanguage ? ` · ${languageName(usedLanguage)} voice` : "";
     const tagNote = appliedTags ? ` · tags: ${appliedTags.split(",").join(", ")}` : "";
+    const engineNote = usedEngine ? ` · ${usedEngine === "gemini" ? "Gemini" : "Edge"}` : "";
     setStatus(
       ttsStatus,
-      `MP3 ready (${Math.round(blob.size / 1024)} KB)${autoNote}${usedVoice ? ` (${usedVoice})` : ""}${tagNote}`,
+      `MP3 ready (${Math.round(blob.size / 1024)} KB)${engineNote}${autoNote}${usedVoice ? ` (${usedVoice})` : ""}${tagNote}`,
       "ok",
     );
   } catch (error) {

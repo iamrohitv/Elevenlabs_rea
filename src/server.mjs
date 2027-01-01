@@ -4,9 +4,16 @@ import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { listVoices, synthesize, resolveVoice, DEFAULT_VOICE, autoTagText } from "./tts.mjs";
+import { listVoices, synthesize, resolveVoice, resolveTtsEngine, DEFAULT_VOICE, autoTagText } from "./tts.mjs";
+import { GEMINI_DEFAULT_VOICE, GEMINI_MODEL, geminiAvailable } from "./gemini.mjs";
 import { listExpressionTags } from "./tags.mjs";
 import { transcribeTempFile, STT_MODEL, STT_HINDI_MODEL } from "./stt.mjs";
+
+try {
+  process.loadEnvFile();
+} catch {
+  // No .env file: use the process environment only.
+}
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const PUBLIC_DIR = join(ROOT, "public");
@@ -56,14 +63,17 @@ const readBody = (req, limit) =>
     req.on("error", reject);
   });
 
-let voicesCache;
+const voicesCache = new Map();
 
-const getVoices = async () => {
-  voicesCache ??= await listVoices().catch((error) => {
-    voicesCache = undefined;
+const getVoices = async (engine) => {
+  const active = resolveTtsEngine(engine);
+  if (voicesCache.has(active)) return voicesCache.get(active);
+  const voices = await listVoices({ engine: active }).catch((error) => {
+    voicesCache.delete(active);
     throw error;
   });
-  return voicesCache;
+  voicesCache.set(active, voices);
+  return voices;
 };
 
 const serveStatic = async (req, res, pathname) => {
@@ -109,16 +119,19 @@ const handleTts = async (req, res) => {
   }
   const requestedVoice =
     typeof payload.voice === "string" && payload.voice.trim() ? payload.voice.trim() : "auto";
-  const voices = requestedVoice === "auto" ? await getVoices().catch(() => []) : undefined;
+  const engine = resolveTtsEngine(payload.engine);
+  const voices = requestedVoice === "auto" ? await getVoices(engine).catch(() => []) : undefined;
   const resolved = await resolveVoice(text, {
     voice: requestedVoice,
     gender: payload.gender,
+    engine,
     voices,
   });
   const sourceText = payload.autoTag === true ? autoTagText(text).tagged : text;
   const appliedTags = listExpressionTags(sourceText);
   const audio = await synthesize(text, {
     voice: resolved.voice,
+    engine,
     voices,
     rate: payload.rate,
     pitch: payload.pitch,
@@ -130,6 +143,7 @@ const handleTts = async (req, res) => {
     "content-length": audio.length,
     "content-disposition": 'inline; filename="speech.mp3"',
     "cache-control": "no-store",
+    "x-engine": engine,
     "x-voice": resolved.voice,
     "x-language": resolved.language,
     "x-voice-auto": String(resolved.auto),
@@ -177,12 +191,18 @@ const handleDetect = async (req, res) => {
     sendJson(res, 400, { error: `Text is too long. Limit is ${MAX_TTS_TEXT} characters.` });
     return;
   }
-  const voices = await getVoices().catch(() => []);
-  const resolved = await resolveVoice(text, { voice: "auto", gender: payload.gender, voices });
+  const voices = await getVoices(payload.engine).catch(() => []);
+  const resolved = await resolveVoice(text, {
+    voice: "auto",
+    gender: payload.gender,
+    engine: payload.engine,
+    voices,
+  });
   sendJson(res, 200, {
     language: resolved.language,
     voice: resolved.voice,
     gender: resolved.gender,
+    engine: resolved.engine,
   });
 };
 
@@ -222,14 +242,24 @@ const server = createServer(async (req, res) => {
         ok: true,
         name: "elevenlabs-rea",
         tts: "msedge-tts",
+        ttsEngines: ["gemini", "msedge-tts"],
+        ttsDefault: resolveTtsEngine("auto") === "gemini" ? "gemini" : "msedge-tts",
+        gemini: geminiAvailable(),
+        geminiModel: GEMINI_MODEL,
         stt: STT_MODEL,
         sttHindi: STT_HINDI_MODEL,
       });
       return;
     }
     if (req.method === "GET" && url.pathname === "/api/voices") {
-      const voices = await getVoices();
-      sendJson(res, 200, { default: DEFAULT_VOICE, count: voices.length, voices });
+      const engine = resolveTtsEngine(url.searchParams.get("engine"));
+      const voices = await getVoices(engine);
+      sendJson(res, 200, {
+        engine,
+        default: engine === "gemini" ? GEMINI_DEFAULT_VOICE : DEFAULT_VOICE,
+        count: voices.length,
+        voices,
+      });
       return;
     }
     if (req.method === "POST" && url.pathname === "/api/tts") {
@@ -265,7 +295,12 @@ const server = createServer(async (req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
+  const activeEngine = resolveTtsEngine("auto");
   console.log(`REA free TTS + STT app: http://${HOST}:${PORT}`);
-  console.log("TTS: Microsoft Edge Read Aloud (MP3, many voices/languages)");
+  console.log(
+    activeEngine === "gemini"
+      ? `TTS: Gemini (${GEMINI_MODEL}) with real audio tags, Edge as fallback`
+      : "TTS: Microsoft Edge Read Aloud (MP3, many voices/languages). Set GEMINI_API_KEY in .env to use Gemini",
+  );
   console.log("STT: local Whisper via Transformers.js (TXT + SRT)");
 });

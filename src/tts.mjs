@@ -3,8 +3,29 @@ import ffmpegPath from "ffmpeg-static";
 import { MsEdgeTTS, OUTPUT_FORMAT } from "msedge-tts";
 import { autoTagText, parseSegments, EXPRESSIONS } from "./tags.mjs";
 import { detectTextLanguage } from "./lang.mjs";
+import {
+  GEMINI_DEFAULT_VOICE,
+  GEMINI_MODEL,
+  geminiAvailable,
+  listGeminiVoices,
+  resolveGeminiVoice,
+  synthesizeGemini,
+} from "./gemini.mjs";
 
 const DEFAULT_VOICE = "en-US-AriaNeural";
+
+/**
+ * Pick the TTS engine: "gemini" (real audio tags, free API key), "edge"
+ * (Microsoft Edge voices, no key), or "auto" (Gemini when a key is set).
+ * @param {string} [engine]
+ * @returns {"gemini"|"edge"}
+ */
+export function resolveTtsEngine(engine) {
+  const value = String(engine ?? "").trim().toLowerCase();
+  if (value === "edge" || value === "msedge" || value === "msedge-tts") return "edge";
+  if (value === "gemini" || value === "google") return "gemini";
+  return geminiAvailable() ? "gemini" : "edge";
+}
 const VOICE_NAME = /^[A-Za-z0-9-]{4,80}$/;
 
 /** Good default voices per language: [female, male]. Used for auto voice. */
@@ -212,10 +233,14 @@ function trimPcmSilence(pcm) {
 }
 
 /**
- * List the free Microsoft Edge Read Aloud voices (name, locale, gender).
+ * List the voices for an engine: the 30 Gemini voices, or the free Microsoft
+ * Edge Read Aloud voices (name, locale, gender).
+ * @param {{engine?: string}} [options]
  * @returns {Promise<Array<{name: string, label: string, gender: string, locale: string}>>}
  */
-export async function listVoices() {
+export async function listVoices(options = {}) {
+  const engine = resolveTtsEngine(options.engine);
+  if (engine === "gemini") return listGeminiVoices();
   const tts = new MsEdgeTTS();
   const voices = await tts.getVoices();
   return voices
@@ -267,20 +292,26 @@ export function pickVoiceForLanguage(voices, language, gender) {
 /**
  * Resolve the voice for some text. "auto" (or no voice) detects the language
  * of the text and picks a matching voice, with an optional gender filter.
+ * Gemini voices are language-neutral, so language only selects a gender fit.
  * @param {string} text
- * @param {{voice?: string, gender?: string, voices?: Array<{name: string, locale?: string, gender?: string}>}} [options]
- * @returns {Promise<{voice: string, language: string, gender: string, auto: boolean}>}
+ * @param {{voice?: string, gender?: string, engine?: string, voices?: Array<{name: string, locale?: string, gender?: string}>}} [options]
+ * @returns {Promise<{voice: string, language: string, gender: string, auto: boolean, engine: "gemini"|"edge"}>}
  */
 export async function resolveVoice(text, options = {}) {
+  const engine = resolveTtsEngine(options.engine);
   const requested = typeof options.voice === "string" ? options.voice.trim() : "";
   const gender = normalizeGender(options.gender);
   const { language } = detectTextLanguage(text);
-  if (requested && requested !== "auto") {
-    return { voice: requested, language, gender, auto: false };
+  if (engine === "gemini") {
+    const picked = resolveGeminiVoice(requested, gender);
+    return { voice: picked.voice, language, gender: picked.gender, auto: picked.auto, engine };
   }
-  const voices = options.voices ?? (await listVoices());
+  if (requested && requested !== "auto") {
+    return { voice: requested, language, gender, auto: false, engine };
+  }
+  const voices = options.voices ?? (await listVoices({ engine }));
   const voice = pickVoiceForLanguage(voices, language, gender) || DEFAULT_VOICE;
-  return { voice, language, gender, auto: true };
+  return { voice, language, gender, auto: true, engine };
 }
 
 /**
@@ -296,6 +327,18 @@ export async function resolveVoice(text, options = {}) {
 export async function synthesize(text, options = {}) {
   if (typeof text !== "string" || text.trim() === "") {
     throw new Error("Text is required.");
+  }
+  const engine = resolveTtsEngine(options.engine);
+  if (engine === "gemini") {
+    const source = options.autoTag ? autoTagText(text).tagged : text;
+    return synthesizeGemini(source, {
+      voice: options.voice,
+      gender: options.gender,
+      rate: options.rate,
+      pitch: options.pitch,
+      volume: options.volume,
+      model: options.model,
+    });
   }
   let voice = options.voice || DEFAULT_VOICE;
   if (voice === "auto") {
@@ -375,4 +418,11 @@ export async function synthesize(text, options = {}) {
   return audio;
 }
 
-export { DEFAULT_VOICE, autoTagText, detectTextLanguage };
+export {
+  DEFAULT_VOICE,
+  GEMINI_DEFAULT_VOICE,
+  GEMINI_MODEL,
+  autoTagText,
+  detectTextLanguage,
+  geminiAvailable,
+};
