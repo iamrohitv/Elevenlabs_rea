@@ -52,3 +52,6 @@ Format: `YYYY-MM-DD HH:MM IST` — followed by the conventional commit summary.
 | 01:05 | `fix` | TTS auto-tag: more feeling words, stronger word score, calm fallback for plain statements. |
 | 01:05 | `fix` | TTS tags: stronger audio change per tag, aliases, applied-tags header and UI/CLI display. |
 | 01:05 | `feat` | TTS: add male/female voice option (`gender`, UI select, CLI `--gender`). |
+| 08:45 | `feat` | TTS: ElevenLabs v3-style audio tags with inline clause-level auto placement, 27 new tags, pause tags `[pause]`/`[short pause]`/`[long pause]` and new feeling-word rules in English/Hindi/Hinglish. |
+| 08:45 | `fix` | TTS tagged audio: trim Edge boundary silence, join tagged PCM parts with a 120 ms gap, and encode once so mid-sentence tags no longer create long silences. |
+| 08:45 | `docs` | Update UI hint, API, architecture, README and work log for ElevenLabs-style audio tags and smooth joins. |

@@ -23,7 +23,7 @@ Node HTTP server (src/server.mjs, 127.0.0.1:5173)
 | --- | --- |
 | `src/server.mjs` | HTTP server, static files from `public/`, JSON API, request limits, error handling |
 | `src/tts.mjs` | Lists free Edge voices (`listVoices`) and synthesizes MP3 (`synthesize`) with expression tags |
-| `src/tags.mjs` | Expression tags, prosody values per tag, `autoTagText()` feelings/mood scoring and `parseSegments()` |
+| `src/tags.mjs` | Audio tags (ElevenLabs v3 style), prosody and pause values per tag, clause-level `autoTagText()` placement and `parseSegments()` |
 | `src/lang.mjs` | `detectTextLanguage()`: script ranges and common words for text language detection |
 | `src/stt.mjs` | Decodes audio with ffmpeg, detects spoken language, runs local Whisper, splits Hindi audio at silence, normalizes timed segments |
 | `src/hindi.mjs` | `polishHindiText()`: Devanagari spacing, ending punctuation (`।`, `?`), repeated-word cleanup |
@@ -52,12 +52,17 @@ Node HTTP server (src/server.mjs, 127.0.0.1:5173)
    bracket tags applied to the audio). The API also accepts `autoTag: true` to
    tag the text on the server.
 4. `synthesize()` parses tags into segments, adds each tag's rate/pitch/volume to
-   the user values, and makes one Edge Read Aloud request per tag run. The MP3
-   parts are joined into one buffer. (Edge rejects 3 or more `<prosody>` nodes in
-   one SSML request, so one request per run is used.) Tag deltas are strong
-   enough to hear: for example `[excited]` is faster and louder, `[whisper]` is
-   slower and much quieter, and `[sad]` is slower and softer. Tag aliases such as
-   `[laugh]` or `[surprise]` map to the supported tags.
+   the user values, and makes one Edge Read Aloud request per tag run. (Edge
+   rejects 3 or more `<prosody>` nodes in one SSML request, so one request per
+   run is used.) A pause tag adds real silence. For tagged text, each Edge MP3
+   part is decoded to 24 kHz PCM, trimmed of Edge's long boundary silence, and
+   joined with a short 120 ms gap; the result is encoded to one MP3. Untagged
+   audio is returned as the single Edge MP3. Tag deltas are strong enough to
+   hear: for example `[excited]` is faster and louder, `[whisper]` is slower and
+   much quieter, and `[sad]` is slower and softer. The tag set follows ElevenLabs
+   v3 audio tags (for example `[curious]`, `[sarcastic]`, `[nervous]`, `[tired]`,
+   `[crying]`, `[pause]`), and aliases such as `[laugh]` or `[surprise]` map to
+   the supported tags.
 5. Server returns `audio/mpeg`. Browser plays it, shows the tagged text, the
    applied tags and offers **Download MP3**.
 
@@ -124,4 +129,5 @@ Notes:
 - **Same story as ElevenLabs, different engine**: the request shape stays simple (text + voice + language + speed) so it feels like a minimal ElevenLabs TTS flow, but no ElevenLabs API or key is used.
 - **No framework**: Node built-in `http` plus plain browser JS keeps dependencies small.
 - **STT language auto-detect is done in-app**: Whisper in Transformers.js defaults to English; the app reads the Whisper language tokens itself. Users can still pick a language by hand.
-- **Expression tags are best-effort**: Edge Read Aloud has no emotion style. Each tag is mapped to larger speed, pitch and volume changes, and the applied tags are reported in `x-tags` and the UI; real laughs or sighs are not generated. `<break>` and `<mstts:express-as>` are rejected by the free endpoint.
+- **Audio tags are best-effort**: Edge Read Aloud has no emotion style. Tags follow the ElevenLabs v3 inline style and map to larger speed, pitch and volume changes, plus real silence for pause tags. The applied tags are reported in `x-tags` and the UI; real laughs or sighs are not generated. `<break>` and `<mstts:express-as>` are rejected by the free endpoint.
+- **Auto tag placement is clause-level**: `autoTagText()` splits each sentence into clauses at commas and conjunctions, then puts the tag right before the clause that holds the feeling word, after a leading conjunction or quote. This follows ElevenLabs v3-style tag placement. If no clause has a feeling word, one fallback tag goes at the sentence start.

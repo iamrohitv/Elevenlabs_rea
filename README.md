@@ -11,12 +11,14 @@ different voices and languages.
   language (English, Hindi, Hinglish, Spanish, and more) and picks a matching
   voice for you. Pick **Voice gender** (Any, Female, Male) to filter voices and
   the auto choice, or choose a voice, speed and pitch; play and download the MP3.
-- **Expression tags on TTS**: write tags like `[excited]`, `[sad]`, `[angry]`,
-  `[whisper]`, `[happy]`, `[laughs]` or `[sighs]` in the text, or click
-  **Auto Add Audio Tags** to add them from feeling words and sentence mood. Each
-  tag clearly changes speed, pitch and volume for that part of the speech, and
-  the applied tags are shown after generation. Common aliases like `[laugh]` and
-  `[surprise]` also work.
+- **Audio tags on TTS (ElevenLabs v3 style)**: write tags like `[excited]`,
+  `[sad]`, `[angry]`, `[whisper]`, `[curious]`, `[sarcastic]`, `[nervous]`,
+  `[tired]`, `[crying]`, `[proud]`, `[pause]` right before the words to change,
+  or click **Auto Add Audio Tags** to place them before the matching clause.
+  Each tag clearly changes speed, pitch and volume for that part of the speech,
+  pause tags add real silence, and tagged speech joins with short natural gaps.
+  The applied tags are shown after generation. Common aliases like `[laugh]`,
+  `[whisper]` and `[surprise]` also work.
 - **Speech to Text → TXT + SRT**: local Whisper model, free and offline after the
   first download. Upload any audio/video file ffmpeg can read. The spoken
   language is auto-detected by default, or you can pick it by hand. Hindi uses a
@@ -74,6 +76,7 @@ Start at [.github/README.md](.github/README.md).
   Hindi takes about 10–13 seconds per spoken sentence. Set
   `REA_STT_MODEL=Xenova/whisper-base` for faster non-Hindi runs, but small
   models write Hindi in Latin script.
-- Expression tags are strong voice changes (speed, pitch, volume): for example
-  `[excited]` is fast and loud, `[whisper]` is slow and quiet. Microsoft Edge
-  Read Aloud has no real laugh, sigh or whisper style.
+- Audio tags are strong voice changes (speed, pitch, volume): for example
+  `[excited]` is fast and loud, `[whisper]` is slow and quiet, and `[pause]`
+  inserts silence. Microsoft Edge Read Aloud has no real laugh, sigh or whisper
+  style, so those tags change the voice instead of adding real sounds.

@@ -106,6 +106,23 @@ In short: **different voices = different `voice_id`; different languages =
 multilingual model + voice locale + optional `language_code` for normalization.
 The result is an audio file (MP3 by default) returned over HTTP.**
 
+## Finding 3 — Audio tags (ElevenLabs v3-style reference)
+
+The public ElevenLabs audio-tag model (Eleven v3) puts square-bracket tags
+inline in the text, right before the words they should change, for example
+`[happy]`, `[excited]`, `[sad]`, `[angry]`, `[whisper]`, `[curious]`,
+`[sarcastic]`, `[nervous]`, `[tired]`, `[crying]`, `[laughs]`, `[sighs]`,
+`[pause]`. Tags can occur mid-sentence and change how the same voice speaks the
+following words. They do not change the voice identity.
+
+The REA capture above covers the public `eleven_multilingual_v2` API reference
+and the website shell. It did not show a separate "Eleven v4" contract. The
+audio-tag behaviour used here is the public ElevenLabs v3 audio-tag style.
+
+Local rebuild: `src/tags.mjs` has the tag table and clause-level auto placement;
+`src/tts.mjs` maps each tag to Edge Read Aloud prosody (rate, pitch, volume) and
+turns pause tags into real silence with `ffmpeg-static`.
+
 ## How this project rebuilds it for free
 
 | ElevenLabs concept | This project (free) |
@@ -118,6 +135,7 @@ The result is an audio file (MP3 by default) returned over HTTP.**
 | `output_format` (MP3) | MP3 24 kHz 96 kbps (`audio-24khz-96kbitrate-mono-mp3`) |
 | `xi-api-key` | None — free services, no key |
 | `voice_settings` overrides | `rate`, `pitch`, `volume` (TTS); language (STT) |
+| Audio tags (Eleven v3 style) | Inline square-bracket tags in `src/tags.mjs` mapped to Edge prosody and silence |
 | Speech-to-text output | Local Whisper → TXT and SRT (not part of the captured TTS endpoint) |
 
 The rebuilt app follows the same client → API → audio logic, but uses free
