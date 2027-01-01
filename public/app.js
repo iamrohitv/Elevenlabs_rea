@@ -6,7 +6,7 @@ const setStatus = (el, text, kind = "") => {
 };
 
 const switchTab = (name) => {
-  for (const tab of ["tts", "stt"]) {
+  for (const tab of ["tts"]) {
     const active = tab === name;
     $(`tab-${tab}`).classList.toggle("active", active);
     $(`tab-${tab}`).setAttribute("aria-selected", String(active));
@@ -17,7 +17,6 @@ const switchTab = (name) => {
 };
 
 $("tab-tts").addEventListener("click", () => switchTab("tts"));
-$("tab-stt").addEventListener("click", () => switchTab("stt"));
 
 // ---------- Text to Speech ----------
 
@@ -184,7 +183,7 @@ for (const button of document.querySelectorAll(".sample")) {
   });
 }
 
-// Engine badge from /api/health and hide STT on Vercel.
+// Engine badge from /api/health.
 (async () => {
   try {
     const response = await fetch("/api/health");
@@ -197,13 +196,6 @@ for (const button of document.querySelectorAll(".sample")) {
     } else {
       text.textContent = "Edge fallback · no key";
       badge.classList.add("fallback");
-    }
-    // Hide STT tab on Vercel (Whisper model too large for cloud)
-    if (data.platform === "vercel") {
-      $("tab-stt").classList.add("hidden");
-      $("tab-stt").setAttribute("aria-disabled", "true");
-      $("stt-run").disabled = true;
-      $("stt-status").textContent = "STT runs only locally (npm start)";
     }
   } catch {
     $("engine-badge-text").textContent = "Engine status unknown";
@@ -274,7 +266,7 @@ $("tts-tag-btn").addEventListener("click", async () => {
     const tags = data.tags || [];
     setStatus(
       ttsStatus,
-      tags.length ? `Added tags: ${tags.join(", ")`} : "No expression tags found.",
+      tags.length ? `Added tags: ${tags.join(", ")}` : "No expression tags found.",
       tags.length ? "ok" : "",
     );
   } catch (error) {
@@ -444,74 +436,3 @@ $("tts-run").addEventListener("click", async () => {
     button.disabled = false;
   }
 });
-
-// ---------- Speech to Text ----------
-
-const sttStatus = $("stt-status");
-const sttFile = $("stt-file");
-let currentTxt = "";
-let currentSrt = "";
-
-const downloadText = (filename, textValue, type) => {
-  const blob = new Blob([textValue], { type });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-};
-
-$("stt-run").addEventListener("click", async () => {
-  const file = sttFile.files?.[0];
-  if (!file) {
-    setStatus(sttStatus, "Choose an audio or video file first.", "err");
-    return;
-  }
-  const button = $("stt-run");
-  button.disabled = true;
-  setStatus(sttStatus, `Transcribing ${file.name}... first run downloads the model.`);
-  try {
-    const language = $("stt-language").value;
-    const response = await fetch(`/api/stt?language=${encodeURIComponent(language)}`, {
-      method: "POST",
-      headers: { "content-type": file.type || "application/octet-stream" },
-      body: file,
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
-    currentTxt = data.txt || "";
-    currentSrt = data.srt || "";
-    $("stt-text").value = currentTxt;
-    $("stt-srt").value = currentSrt;
-    $("stt-result").classList.remove("hidden");
-    const seconds = Number(data.duration || 0).toFixed(1);
-    setStatus(sttStatus, `Done: ${seconds}s audio, ${data.segments?.length || 0} caption lines`, "ok");
-    const languageLabel = `${languageName(data.language)} (${data.language})${data.languageAuto ? ", auto-detected" : ""}`;
-    $("stt-meta").textContent = `Model: ${data.model} · Language: ${languageLabel}`;
-  } catch (error) {
-    setStatus(sttStatus, `STT failed: ${error.message}`, "err");
-  } finally {
-    button.disabled = false;
-  }
-});
-
-$("stt-copy-txt").addEventListener("click", async () => {
-  try {
-    await navigator.clipboard.writeText(currentTxt);
-    setStatus(sttStatus, "TXT copied to clipboard", "ok");
-  } catch {
-    setStatus(sttStatus, "Copy failed; select the text and copy it.", "err");
-  }
-});
-$("stt-download-txt").addEventListener("click", () => {
-  if (currentTxt) downloadText("transcript.txt", currentTxt, "text/plain;charset=utf-8");
-});
-$("stt-download-srt").addEventListener("click", () => {
-  if (currentSrt) downloadText("subtitles.srt", currentSrt, "application/x-subrip;charset=utf-8");
-});
-
-updateCount();
-loadVoices().then(() => detectVoiceForText());
