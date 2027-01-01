@@ -20,6 +20,7 @@ $("tab-tts").addEventListener("click", () => switchTab("tts"));
 $("tab-stt").addEventListener("click", () => switchTab("stt"));
 
 // ---------- Text to Speech ----------
+
 const voiceSelect = $("tts-voice");
 const genderSelect = $("tts-gender");
 const engineSelect = $("tts-engine");
@@ -183,7 +184,7 @@ for (const button of document.querySelectorAll(".sample")) {
   });
 }
 
-// Engine badge from /api/health.
+// Engine badge from /api/health and hide STT on Vercel.
 (async () => {
   try {
     const response = await fetch("/api/health");
@@ -196,6 +197,13 @@ for (const button of document.querySelectorAll(".sample")) {
     } else {
       text.textContent = "Edge fallback · no key";
       badge.classList.add("fallback");
+    }
+    // Hide STT tab on Vercel (Whisper model too large for cloud)
+    if (data.platform === "vercel") {
+      $("tab-stt").classList.add("hidden");
+      $("tab-stt").setAttribute("aria-disabled", "true");
+      $("stt-run").disabled = true;
+      $("stt-status").textContent = "STT runs only locally (npm start)";
     }
   } catch {
     $("engine-badge-text").textContent = "Engine status unknown";
@@ -243,6 +251,7 @@ pitchInput.addEventListener("input", updatePitchLabel);
 updateRateLabel();
 updatePitchLabel();
 
+// Tag btn.
 $("tts-tag-btn").addEventListener("click", async () => {
   const text = $("tts-text").value.trim();
   if (!text) {
@@ -265,7 +274,7 @@ $("tts-tag-btn").addEventListener("click", async () => {
     const tags = data.tags || [];
     setStatus(
       ttsStatus,
-      tags.length ? `Added tags: ${tags.join(", ")}` : "No expression tags found.",
+      tags.length ? `Added tags: ${tags.join(", ")`} : "No expression tags found.",
       tags.length ? "ok" : "",
     );
   } catch (error) {
@@ -437,6 +446,7 @@ $("tts-run").addEventListener("click", async () => {
 });
 
 // ---------- Speech to Text ----------
+
 const sttStatus = $("stt-status");
 const sttFile = $("stt-file");
 let currentTxt = "";
