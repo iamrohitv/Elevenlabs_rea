@@ -17,6 +17,11 @@ export const EXPRESSIONS = {
   scared: { rate: 20, pitch: 12, volume: -10 },
   laughs: { rate: 15, pitch: 12, volume: 10 },
   sighs: { rate: -15, pitch: -8, volume: -15 },
+  "exhales sharply": { rate: -12, pitch: -6, volume: -10 },
+  "inhales deeply": { rate: -8, pitch: 2, volume: -5 },
+  "clears throat": { rate: -6, pitch: -4, volume: 0 },
+  sniffs: { rate: -4, pitch: 0, volume: -8 },
+  coughs: { rate: 5, pitch: -2, volume: 8 },
   // ElevenLabs v3-style tags with their own voice change.
   curious: { rate: 5, pitch: 10, volume: 0 },
   sarcastic: { rate: -5, pitch: -8, volume: 0 },
@@ -73,6 +78,23 @@ const TAG_ALIASES = {
   giggling: "giggles",
   sigh: "sighs",
   sighing: "sighs",
+  exhale: "exhales sharply",
+  exhales: "exhales sharply",
+  "exhale sharply": "exhales sharply",
+  "breathes out": "exhales sharply",
+  "breath out": "exhales sharply",
+  "let out a breath": "exhales sharply",
+  inhale: "inhales deeply",
+  inhales: "inhales deeply",
+  "inhale deeply": "inhales deeply",
+  "breathes in": "inhales deeply",
+  "breath in": "inhales deeply",
+  "clear throat": "clears throat",
+  "clears throat": "clears throat",
+  sniff: "sniffs",
+  sniffing: "sniffs",
+  cough: "coughs",
+  coughing: "coughs",
   whispering: "whisper",
   whispers: "whisper",
   quiet: "whisper",
@@ -223,6 +245,14 @@ const CUE_RULES = [
     ],
   },
   {
+    tag: "exhales sharply",
+    patterns: [
+      /\b(?:exhales?|exhaled|exhale sharply|exhales sharply|breathes? out|breath out|let out a (?:long )?breath|decided to|made up (?:his|her|my|their|our) mind|resolved to|gave up|walked away)\b/i,
+      /फैसला\s*किया|फ़ैसला\s*किया|फैसला\s*कर|फ़ैसला\s*कर|निश्चय\s*किया|ठान\s*लिया|छोड़ने\s*का\s*फैसला|घर\s*छोड़|राहत\s*की\s*साँस|राहत\s*की\s*सांस|लंबी\s*साँस|लंबी\s*सांस/,
+      /\b(?:faisla kiya|faisla kar|nishchay kiya|than liya|chhodne ka faisla|rahat ki saans|lambi saans)\b/i,
+    ],
+  },
+  {
     tag: "sighs",
     patterns: [
       /\b(?:sigh(?:s|ed|ing)?|uff+|oof|ugh+|alas|what a day|give up|fed up|oh well|never mind|whatever)\b|😮‍💨|😔/i,
@@ -235,7 +265,9 @@ const CUE_RULES = [
     patterns: [
       /\b(?:whisper(?:s|ed|ing)?|quietly|secret(?:s|ly)?|psst|shh+|softly|hushed|under (?:my|your) breath|don'?t tell|keep it down|keep your voice down|keep your voice low|lower your voice|between us|murmur(?:s|ed|ing)?|mumble|confession|top secret|personal)\b|🤫/i,
       /धीरे\s*से|चुपके|श्श|राज़|गुप्त|कान\s*में|फुसफुसा|चुपचाप|किसी\s*को\s*मत\s*बताना|🤫/,
+      /["“'][^"”']*(?:पहचान|आत्मा|भूत|मौत|मरेगा|कमरा|दरवाज़ा|दरवाजा|तस्वीर|छाया|अंधेरा|वापस)[^"”']*["”']/,
       /\b(?:dheere se|dhire se|chupke|chupke se|shhh|raaz|gupt|fusfusa|kisi ko mat batana)\b/i,
+      /["“'][^"”']*(?:pehchan|pehchaan|aadmi|atma|bhoot|maut|kamra|darwaza|tasveer|chhaya|wapas)[^"”']*["”']/i,
     ],
   },
   {
@@ -322,8 +354,8 @@ const CUE_RULES = [
     tag: "surprised",
     patterns: [
       /\b(?:surpris(?:e|ed|ing)|shock(?:ed|ing)?|unbelievable|unexpected|suddenly|no way|oh my god|omg|whoa|what the|wait what|are you serious|can'?t believe|cannot believe|couldn'?t believe|i can'?t believe|for real|huh)\b|😲|😯|😮/i,
-      /आश्चर्य|हैरान|हैरानी|हैरत|चौंका|चौंक|चौंकाने|अचानक|सच\s*में|ओहो|अरे\s*वाह|क्या\s*बात|विस्मय|विस्मित|अचंभा|अचंभित|आश्चर्यचकित|😲|😯|😮/,
-      /\b(?:hairan|hairani|chaunka|chaunk|chaunkana|achanak|sach me|oho|are wah|kya baat)\b/i,
+      /आश्चर्य|हैरान|हैरानी|हैरत|चौंका|चौंक|चौंकाने|अचानक|सच\s*में|ओहो|अरे\s*वाह|क्या\s*बात|विस्मय|विस्मित|अचंभा|अचंभित|आश्चर्यचकित|दूसरी\s*बार|दूसरी\s*बारी|दोबारा|😲|😯|😮/,
+      /\b(?:hairan|hairani|chaunka|chaunk|chaunkana|achanak|sach me|oho|are wah|kya baat|second time|doosri baar|dusri baar|dobara)\b/i,
     ],
   },
   {
@@ -418,8 +450,8 @@ const CUE_RULES = [
     tag: "thoughtful",
     patterns: [
       /\b(?:thoughtful|thoughtfully|pensive|thinking about|i was thinking|reminds me|makes me wonder|deep in thought|on second thought)\b/i,
-      /विचारशील|सोच\s*रहा|सोच\s*रही|विचार\s*कर|याद\s*दिलाता|गहरी\s*सोच/,
-      /\b(?:vichaarshil|soch raha|soch rahi|vichaar kar|yaad dilata)\b/i,
+      /विचारशील|सोच\s*रहा|सोच\s*रही|सोचने\s*लग|सोचा|विचार\s*कर|याद\s*दिलाता|गहरी\s*सोच|फोन\s*किया|फ़ोन\s*किया|फोन\s*कर|कॉल\s*किया/,
+      /\b(?:vichaarshil|soch raha|soch rahi|sochne laga|socha|vichaar kar|yaad dilata|phone kiya|phone kar|call kiya)\b/i,
     ],
   },
   {
@@ -553,12 +585,12 @@ export function detectExpression(sentence) {
   return bestScore > 0 ? bestTag : null;
 }
 
-/** Fallback tag from punctuation so every sentence gets a tag. */
+/** Fallback tag from punctuation only; plain statements stay untagged. */
 const fallbackExpression = (sentence) => {
   const text = String(sentence ?? "").trim();
   if (/!+$/.test(text)) return "excited";
   if (/(?:\?|？)$/.test(text)) return "surprised";
-  return "calm";
+  return null;
 };
 
 /** Split text into sentences, keeping punctuation. */
@@ -568,8 +600,9 @@ const splitSentences = (text) =>
     ?.map((s) => s.trim())
     .filter(Boolean) ?? [];
 
-/** Clause boundaries: after a comma/semicolon/colon, or before a conjunction. */
+/** Clause boundaries: after a comma/semicolon/colon/em dash, or before a conjunction. */
 const COMMA_BOUNDARY = /[,;:]\s+/g;
+const DASH_BOUNDARY = /[—–]\s*/g;
 const CONJ_BOUNDARY =
   /\s+(?=(?:and|but|because|although|though|however|or|so(?=\s+(?:I|you|he|she|it|we|they|there)\b)|और|लेकिन|मगर|क्योंकि|इसलिए)\s)/gi;
 
@@ -580,6 +613,9 @@ const CONJ_BOUNDARY =
 const splitClauses = (sentence) => {
   const cuts = new Set();
   for (const match of sentence.matchAll(COMMA_BOUNDARY)) {
+    cuts.add(match.index + match[0].length);
+  }
+  for (const match of sentence.matchAll(DASH_BOUNDARY)) {
     cuts.add(match.index + match[0].length);
   }
   for (const match of sentence.matchAll(CONJ_BOUNDARY)) {
@@ -602,22 +638,19 @@ const splitClauses = (sentence) => {
 
 const LEADING_CONJUNCTION =
   /^((?:and|but|so|because|although|though|however|or|और|लेकिन|मगर|क्योंकि|इसलिए)\s+)/i;
-const LEADING_QUOTE = /^(["'“‘])/;
-
-/** Put the tag right before the clause, after a leading conjunction or quote. */
+/** Put the tag right before the clause, after a leading conjunction. */
 const tagClause = (clause, tag) => {
   const conjunction = LEADING_CONJUNCTION.exec(clause);
   if (conjunction) return `${conjunction[1]}[${tag}] ${clause.slice(conjunction[0].length)}`;
-  const quote = LEADING_QUOTE.exec(clause);
-  if (quote) return `${quote[1]}[${tag}] ${clause.slice(1)}`;
   return `[${tag}] ${clause}`;
 };
 
 /**
  * Add audio tags automatically, ElevenLabs-style: the tag goes right before
  * the clause that carries the feeling, not only at the sentence start.
- * Existing tags are kept. When no clause has a feeling word, the sentence
- * punctuation decides ("!" -> excited, "?" -> surprised, plain -> calm).
+ * Existing tags are kept. Plain narrative sentences stay untagged and get a
+ * [short pause] between sentences; sentences that start with a mood tag get
+ * no extra pause. Punctuation adds a tag only for "!" and "?".
  * @param {string} text
  * @returns {{tagged: string, tags: string[]}}
  */
@@ -657,10 +690,28 @@ export function autoTagText(text) {
     });
     if (hasTag) return taggedClauses.join(" ");
     const fallback = fallbackExpression(sentence);
-    remember(fallback);
-    return `[${fallback}] ${sentence}`;
+    if (fallback) {
+      remember(fallback);
+      return `[${fallback}] ${sentence}`;
+    }
+    return sentence;
   });
-  return { tagged: parts.join(" "), tags };
+  // Add a short pause between sentences that do not start with a tag.
+  let tagged = "";
+  for (let i = 0; i < parts.length; i += 1) {
+    if (i === 0) {
+      tagged = parts[i];
+      continue;
+    }
+    const startsWithTag = /^\[[A-Za-z][A-Za-z ]*\]/.test(parts[i]);
+    if (startsWithTag) {
+      tagged = `${tagged} ${parts[i]}`;
+    } else {
+      remember("short pause");
+      tagged = `${tagged} [short pause] ${parts[i]}`;
+    }
+  }
+  return { tagged, tags };
 }
 
 /**
