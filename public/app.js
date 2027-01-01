@@ -40,6 +40,8 @@ const languageName = (locale) => {
     return locale;
   }
 };
+const shortVoiceName = (name) =>
+  name.replace(/^[a-z]{2,3}-[A-Za-z]{2,4}-/, "").replace(/Neural$/, "");
 
 function renderVoices() {
   const keep = voiceSelect.value || "auto";
@@ -141,9 +143,86 @@ const ttsCount = $("tts-count");
 const updateCount = () => {
   ttsCount.textContent = $("tts-text").value.length;
 };
+const ttsText = $("tts-text");
 $("tts-text").addEventListener("input", () => {
   updateCount();
   scheduleDetect();
+});
+
+// Insert a tag chip at the cursor.
+$("tag-list").addEventListener("click", (event) => {
+  const chip = event.target.closest(".chip");
+  if (!chip) return;
+  const tag = `[${chip.dataset.tag}] `;
+  const start = ttsText.selectionStart ?? ttsText.value.length;
+  const end = ttsText.selectionEnd ?? start;
+  ttsText.value = ttsText.value.slice(0, start) + tag + ttsText.value.slice(end);
+  const cursor = start + tag.length;
+  ttsText.focus();
+  ttsText.setSelectionRange(cursor, cursor);
+  updateCount();
+  scheduleDetect();
+});
+
+// Sample scripts.
+const SAMPLES = {
+  hello:
+    "[happy] Hello! Welcome to Vani Studio. This is a free voice test with real emotion tags. [short pause] Type your own script and press Generate MP3.",
+  hindi:
+    "[thoughtful] करण ने सुबह नेमप्लेट साफ कर दी। [short pause] लेकिन शाम तक उस पर फिर उसका नाम लिखा था। [whisper] फोन पर सिर्फ एक वाक्य सुनाई दिया— 'अब घर तुम्हें पहचान चुका है।' [surprised] करण ने मुख्य दरवाज़ा खोला, तो बाहर वही कमरा था।",
+  dialogue:
+    "[excited] 'You made it!' [laughs] 'I told you I would.' [thoughtful] 'But who opened the door for you?' [short pause] [whisper] 'Nobody. It was open.'",
+};
+for (const button of document.querySelectorAll(".sample")) {
+  button.addEventListener("click", () => {
+    ttsText.value = SAMPLES[button.dataset.sample] || "";
+    ttsText.focus();
+    updateCount();
+    detectVoiceForText();
+    setStatus(ttsStatus, `Loaded sample: ${button.textContent}`, "ok");
+  });
+}
+
+// Engine badge from /api/health.
+(async () => {
+  try {
+    const response = await fetch("/api/health");
+    const data = await response.json();
+    const badge = $("engine-badge");
+    const text = $("engine-badge-text");
+    if (data.gemini) {
+      text.textContent = "Gemini ready · free tier";
+      badge.classList.add("ready");
+    } else {
+      text.textContent = "Edge fallback · no key";
+      badge.classList.add("fallback");
+    }
+  } catch {
+    $("engine-badge-text").textContent = "Engine status unknown";
+  }
+})();
+
+// Waveform bars for the player.
+const wave = $("tts-wave");
+const barCount = 42;
+for (let i = 0; i < barCount; i++) {
+  const bar = document.createElement("i");
+  const height = 22 + Math.round(Math.abs(Math.sin(i * 0.9) * Math.cos(i * 0.37)) * 70);
+  bar.style.height = `${height}%`;
+  bar.style.animationDelay = `${(i % 9) * -0.12}s`;
+  wave.append(bar);
+}
+const audioEl = $("tts-audio");
+audioEl.addEventListener("play", () => wave.classList.add("playing"));
+audioEl.addEventListener("pause", () => wave.classList.remove("playing"));
+audioEl.addEventListener("ended", () => wave.classList.remove("playing"));
+
+// Ctrl + Enter generates speech.
+document.addEventListener("keydown", (event) => {
+  if (event.ctrlKey && event.key === "Enter" && !$("panel-tts").hidden) {
+    event.preventDefault();
+    if (!$("tts-run").disabled) $("tts-run").click();
+  }
 });
 voiceSelect.addEventListener("change", detectVoiceForText);
 genderSelect.addEventListener("change", () => {
@@ -196,7 +275,97 @@ $("tts-tag-btn").addEventListener("click", async () => {
   }
 });
 
-let lastAudioUrl;
+// Recent takes for this session.
+let takeSeq = 0;
+const takes = [];
+const takesList = $("tts-takes");
+const takesClear = $("takes-clear");
+const takesEmpty = $("takes-empty");
+
+function renderTakes() {
+  takesList.replaceChildren();
+  takesClear.hidden = takes.length === 0;
+  if (!takes.length) {
+    takesList.append(takesEmpty);
+    return;
+  }
+  for (const take of takes) {
+    const item = document.createElement("article");
+    item.className = "take";
+    item.dataset.id = String(take.id);
+
+    const head = document.createElement("div");
+    head.className = "take-head";
+    const title = document.createElement("strong");
+    title.textContent = `Take ${take.id}`;
+    const time = document.createElement("span");
+    time.className = "take-time";
+    time.textContent = take.time;
+    head.append(title, time);
+
+    const meta = document.createElement("p");
+    meta.className = "take-meta";
+    const engineLabel = take.engine === "gemini" ? "Gemini" : "Edge";
+    const voiceLabel = take.voice ? shortVoiceName(take.voice) : "Auto voice";
+    const langLabel = take.autoVoice && take.language ? ` · ${languageName(take.language)} voice` : "";
+    meta.textContent = `${voiceLabel}${langLabel} · ${engineLabel} · ${Math.round(take.size / 1024)} KB`;
+    if (take.tags) meta.title = `Tags: ${take.tags.split(",").join(", ")}`;
+
+    const audio = document.createElement("audio");
+    audio.controls = true;
+    audio.preload = "metadata";
+    audio.src = take.url;
+
+    const actions = document.createElement("div");
+    actions.className = "take-actions";
+    const dl = document.createElement("a");
+    dl.className = "button small";
+    dl.href = take.url;
+    dl.download = `vani-${take.voice ? shortVoiceName(take.voice) : "voice"}-take-${take.id}.mp3`;
+    dl.textContent = "Download";
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "button small danger";
+    del.dataset.action = "delete";
+    del.dataset.id = String(take.id);
+    del.textContent = "Delete";
+    actions.append(dl, del);
+
+    item.append(head, meta, audio, actions);
+    takesList.append(item);
+  }
+}
+
+function resetPlayerIfPlaying(url) {
+  if (audioEl.getAttribute("src") !== url) return;
+  audioEl.pause();
+  audioEl.removeAttribute("src");
+  audioEl.load();
+  $("tts-download").removeAttribute("href");
+  $("tts-result").classList.add("hidden");
+  wave.classList.remove("playing");
+}
+
+takesList.addEventListener("click", (event) => {
+  const button = event.target.closest('[data-action="delete"]');
+  if (!button) return;
+  const index = takes.findIndex((take) => take.id === Number(button.dataset.id));
+  if (index === -1) return;
+  const [take] = takes.splice(index, 1);
+  resetPlayerIfPlaying(take.url);
+  URL.revokeObjectURL(take.url);
+  renderTakes();
+});
+
+takesClear.addEventListener("click", () => {
+  for (const take of takes) {
+    resetPlayerIfPlaying(take.url);
+    URL.revokeObjectURL(take.url);
+  }
+  takes.length = 0;
+  renderTakes();
+});
+
 $("tts-run").addEventListener("click", async () => {
   const text = $("tts-text").value.trim();
   if (!text) {
@@ -229,10 +398,27 @@ $("tts-run").addEventListener("click", async () => {
     const autoVoice = response.headers.get("x-voice-auto") === "true";
     const appliedTags = response.headers.get("x-tags") || "";
     const blob = await response.blob();
-    if (lastAudioUrl) URL.revokeObjectURL(lastAudioUrl);
-    lastAudioUrl = URL.createObjectURL(blob);
-    $("tts-audio").src = lastAudioUrl;
-    $("tts-download").href = lastAudioUrl;
+    const url = URL.createObjectURL(blob);
+    const take = {
+      id: ++takeSeq,
+      url,
+      voice: usedVoice,
+      engine: usedEngine,
+      language: usedLanguage,
+      autoVoice,
+      tags: appliedTags,
+      size: blob.size,
+      time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+    };
+    takes.unshift(take);
+    while (takes.length > 8) {
+      const old = takes.pop();
+      if (old) URL.revokeObjectURL(old.url);
+    }
+    renderTakes();
+    $("tts-audio").src = url;
+    $("tts-download").href = url;
+    $("tts-download").download = `vani-${usedVoice ? shortVoiceName(usedVoice) : "voice"}-take-${take.id}.mp3`;
     $("tts-result").classList.remove("hidden");
     $("tts-audio").play().catch(() => {});
     const autoNote = autoVoice && usedLanguage ? ` · ${languageName(usedLanguage)} voice` : "";

@@ -39,7 +39,10 @@
               <h1>Voice Maker</h1>
               <p class="sub">Turn your script into natural speech with real emotion tags.</p>
             </div>
-            <span class="head-badge">Text → MP3</span>
+            <div class="head-meta">
+              <span id="engine-badge" class="engine-badge"><span class="pulse"></span><span id="engine-badge-text">Checking engine…</span></span>
+              <span class="head-badge">Text → MP3</span>
+            </div>
           </header>
 
           <div class="workspace">
@@ -51,9 +54,41 @@
 
               <textarea id="tts-text" rows="8" maxlength="5000" placeholder="Type or paste text to convert into speech...">Hello! This is a free voice test. It speaks many languages with different voices.</textarea>
 
+              <div class="samples">
+                <span class="samples-label">Try a sample</span>
+                <button type="button" class="sample" data-sample="hello">Warm hello</button>
+                <button type="button" class="sample" data-sample="hindi">Hindi story</button>
+                <button type="button" class="sample" data-sample="dialogue">Dialogue</button>
+              </div>
+
               <div class="tag-panel">
-                <span class="tag-label">Audio tags</span>
-                <p class="hint">Put a tag before the words to change. Try <code>[happy]</code> <code>[excited]</code> <code>[sad]</code> <code>[angry]</code> <code>[whisper]</code> <code>[thoughtful]</code> <code>[surprised]</code> <code>[curious]</code> <code>[sarcastic]</code> <code>[nervous]</code> <code>[confident]</code> <code>[playful]</code> <code>[tired]</code> <code>[crying]</code> <code>[proud]</code> <code>[laughs]</code> <code>[sighs]</code> <code>[exhales sharply]</code> <code>[short pause]</code> and more. <strong>Auto Add Audio Tags</strong> places them before the matching clause and adds <code>[short pause]</code> between sentences.</p>
+                <div class="tag-head">
+                  <span class="tag-label">Audio tags</span>
+                  <span class="hint">Click a tag to insert it at the cursor</span>
+                </div>
+                <div class="tag-list" id="tag-list">
+                  <button type="button" class="chip" data-tag="happy">[happy]</button>
+                  <button type="button" class="chip" data-tag="excited">[excited]</button>
+                  <button type="button" class="chip" data-tag="sad">[sad]</button>
+                  <button type="button" class="chip" data-tag="angry">[angry]</button>
+                  <button type="button" class="chip" data-tag="whisper">[whisper]</button>
+                  <button type="button" class="chip" data-tag="thoughtful">[thoughtful]</button>
+                  <button type="button" class="chip" data-tag="surprised">[surprised]</button>
+                  <button type="button" class="chip" data-tag="curious">[curious]</button>
+                  <button type="button" class="chip" data-tag="sarcastic">[sarcastic]</button>
+                  <button type="button" class="chip" data-tag="nervous">[nervous]</button>
+                  <button type="button" class="chip" data-tag="confident">[confident]</button>
+                  <button type="button" class="chip" data-tag="playful">[playful]</button>
+                  <button type="button" class="chip" data-tag="tired">[tired]</button>
+                  <button type="button" class="chip" data-tag="crying">[crying]</button>
+                  <button type="button" class="chip" data-tag="proud">[proud]</button>
+                  <button type="button" class="chip" data-tag="laughs">[laughs]</button>
+                  <button type="button" class="chip" data-tag="sighs">[sighs]</button>
+                  <button type="button" class="chip" data-tag="exhales sharply">[exhales sharply]</button>
+                  <button type="button" class="chip" data-tag="short pause">[short pause]</button>
+                  <button type="button" class="chip" data-tag="long pause">[long pause]</button>
+                </div>
+                <p class="hint">Put a tag before the words to change. <strong>Auto Add Audio Tags</strong> places them before the matching clause and adds <code>[short pause]</code> between sentences.</p>
               </div>
 
               <div class="actions">
@@ -63,6 +98,7 @@
                 <button id="tts-tag-btn" class="button" type="button">
                   <span aria-hidden="true">✦</span> Auto Add Audio Tags
                 </button>
+                <span class="kbd-hint"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> to generate</span>
               </div>
 
               <div id="tts-result" class="result hidden">
@@ -70,7 +106,10 @@
                   <span class="card-title"><span class="dot accent"></span> Your audio</span>
                   <a id="tts-download" class="button small" download="speech.mp3" href="#">Download MP3</a>
                 </div>
-                <audio id="tts-audio" controls></audio>
+                <div class="player">
+                  <div id="tts-wave" class="wave" aria-hidden="true"></div>
+                  <audio id="tts-audio" controls></audio>
+                </div>
               </div>
             </div>
 
@@ -118,6 +157,16 @@
               </div>
             </aside>
           </div>
+
+          <section class="card takes-card" aria-labelledby="takes-title">
+            <div class="card-bar">
+              <span class="card-title" id="takes-title"><span class="dot accent"></span> Recent takes</span>
+              <button id="takes-clear" class="button small" type="button" hidden>Clear all</button>
+            </div>
+            <div id="tts-takes" class="takes">
+              <p class="takes-empty" id="takes-empty">Your generated audio will be saved here for this session. Press <strong>Generate MP3</strong> to add a take.</p>
+            </div>
+          </section>
         </section>
 
         <section id="panel-stt" class="panel" role="tabpanel" aria-labelledby="tab-stt" hidden>
