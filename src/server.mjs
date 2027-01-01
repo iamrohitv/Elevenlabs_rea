@@ -211,7 +211,7 @@ const handleStt = async (req, res) => {
   if (process.env.VERCEL) {
     sendJson(res, 503, {
       error:
-        "Speech to text runs only in the local app (npm start). The local Whisper model is too large for Vercel. Text to speech works here.",
+        "STT runs only locally (npm start). Whisper model is too large for Vercel.",
     });
     return;
   }
