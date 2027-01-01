@@ -57,3 +57,5 @@ Format: `YYYY-MM-DD HH:MM IST` — followed by the conventional commit summary.
 | 08:45 | `docs` | Update UI hint, API, architecture, README and work log for ElevenLabs-style audio tags and smooth joins. |
 | 09:06 | `fix` | TTS auto-tag: narrative tag placement with `[short pause]` between sentences, plain sentences stay untagged (no `[calm]` spam), em-dash quote splitting, `[whisper]` on quoted mystery lines, `[thoughtful]` on thinking/calls, `[exhales sharply]` on decisions, `[surprised]` on `दूसरी बार`; add tags `exhales sharply`, `inhales deeply`, `clears throat`, `sniffs`, `coughs`. |
 | 09:06 | `docs` | Update UI hint, API, architecture, README and work log for narrative auto-tag placement and new tags. |
+| 09:56 | `feat` | TTS: add Gemini TTS engine (`gemini-3.8-flash-tts`) with free `GEMINI_API_KEY`: tags become real style prompts and inline vocal tags (`<exhales>`, `<laugh>`, `<short pause>`), 30 voices, WAV to MP3, engine switch in API/CLI/UI, Edge fallback when no key; `.env.example` and `.env` git-ignore. |
+| 09:56 | `docs` | Update README, API, architecture and work log for the Gemini TTS engine and `.env` setup. |
