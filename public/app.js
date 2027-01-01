@@ -137,7 +137,14 @@ const scheduleDetect = () => {
   clearTimeout(detectTimer);
   detectTimer = setTimeout(detectVoiceForText, 350);
 };
-$("tts-text").addEventListener("input", scheduleDetect);
+const ttsCount = $("tts-count");
+const updateCount = () => {
+  ttsCount.textContent = $("tts-text").value.length;
+};
+$("tts-text").addEventListener("input", () => {
+  updateCount();
+  scheduleDetect();
+});
 voiceSelect.addEventListener("change", detectVoiceForText);
 genderSelect.addEventListener("change", () => {
   renderVoices();
@@ -175,6 +182,7 @@ $("tts-tag-btn").addEventListener("click", async () => {
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
     $("tts-text").value = data.tagged || text;
+    updateCount();
     const tags = data.tags || [];
     setStatus(
       ttsStatus,
@@ -309,4 +317,5 @@ $("stt-download-srt").addEventListener("click", () => {
   if (currentSrt) downloadText("subtitles.srt", currentSrt, "application/x-subrip;charset=utf-8");
 });
 
+updateCount();
 loadVoices().then(() => detectVoiceForText());

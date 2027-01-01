@@ -3,154 +3,229 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Free Voice Studio — TTS &amp; STT</title>
+    <title>Vani Studio — Free Voice Maker &amp; Transcriber</title>
     <link rel="stylesheet" href="/style.css" />
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎙️</text></svg>" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%230a0a0c'/><text x='50' y='68' font-size='58' font-family='Arial' font-weight='700' text-anchor='middle' fill='%23c7f464'>V</text></svg>" />
   </head>
   <body>
-    <main class="shell">
-      <header class="hero">
-        <h1>Free Voice Studio</h1>
-        <p>Own free text-to-speech (MP3) and speech-to-text (TXT, SRT). Built after REA research on how ElevenLabs works.</p>
-      </header>
+    <div class="app">
+      <aside class="sidebar">
+        <a class="brand" href="/" aria-label="Vani Studio home">
+          <span class="logo">V</span>
+          <span class="brand-text">Vani<small>Studio</small></span>
+        </a>
 
-      <nav class="tabs" role="tablist">
-        <button id="tab-tts" class="tab active" role="tab" aria-selected="true" aria-controls="panel-tts">Text to Speech</button>
-        <button id="tab-stt" class="tab" role="tab" aria-selected="false" aria-controls="panel-stt">Speech to Text</button>
-      </nav>
+        <nav class="nav" role="tablist" aria-label="Studio tools">
+          <button id="tab-tts" class="tab active" role="tab" aria-selected="true" aria-controls="panel-tts">
+            <span class="nav-ic" aria-hidden="true">🎙</span>
+            <span>Speak</span>
+          </button>
+          <button id="tab-stt" class="tab" role="tab" aria-selected="false" aria-controls="panel-stt">
+            <span class="nav-ic" aria-hidden="true">📝</span>
+            <span>Transcribe</span>
+          </button>
+        </nav>
 
-      <section id="panel-tts" class="panel active" role="tabpanel" aria-labelledby="tab-tts">
-        <label class="field">
-          <span>Text</span>
-          <textarea id="tts-text" rows="5" maxlength="5000" placeholder="Type or paste text to convert into speech...">Hello! This is a free voice test. It speaks many languages with different voices.</textarea>
-          <small class="hint">Audio tags (ElevenLabs style, put before the words to change): [happy] [excited] [sad] [angry] [whisper] [thoughtful] [surprised] [curious] [sarcastic] [nervous] [confident] [playful] [tired] [crying] [proud] [laughs] [sighs] [exhales sharply] [short pause] and more. Auto Add Audio Tags places them before the matching clause and adds [short pause] between sentences.</small>
-        </label>
-
-        <div class="row">
-          <label class="field">
-            <span>TTS engine</span>
-            <select id="tts-engine">
-              <option value="auto" selected>Auto (Gemini if key is set, else Edge)</option>
-              <option value="gemini">Gemini (real audio tags)</option>
-              <option value="edge">Edge (free, no key)</option>
-            </select>
-            <small class="hint">Gemini needs a free GEMINI_API_KEY in .env.</small>
-          </label>
-          <label class="field grow">
-            <span>Voice (grouped by language)</span>
-            <select id="tts-voice"></select>
-            <small id="tts-detect" class="hint"></small>
-          </label>
-          <label class="field">
-            <span>Voice gender</span>
-            <select id="tts-gender">
-              <option value="any" selected>Any</option>
-              <option value="female">Female</option>
-              <option value="male">Male</option>
-            </select>
-          </label>
-          <label class="field">
-            <span>Speed <output id="tts-rate-label">0%</output></span>
-            <input id="tts-rate" type="range" min="-50" max="100" step="5" value="0" />
-          </label>
-          <label class="field">
-            <span>Pitch <output id="tts-pitch-label">0Hz</output></span>
-            <input id="tts-pitch" type="range" min="-20" max="20" step="1" value="0" />
-          </label>
+        <div class="side-foot">
+          <span class="pill">$0</span>
+          <p>Free voice tools. Own your audio.</p>
         </div>
+      </aside>
 
-        <div class="actions">
-          <button id="tts-run" class="primary">Generate MP3</button>
-          <button id="tts-tag-btn" class="button" type="button">Auto Add Audio Tags</button>
-          <span id="tts-status" class="status">Loading voices...</span>
-        </div>
+      <main class="shell">
+        <section id="panel-tts" class="panel active" role="tabpanel" aria-labelledby="tab-tts">
+          <header class="panel-head">
+            <div>
+              <h1>Voice Maker</h1>
+              <p class="sub">Turn your script into natural speech with real emotion tags.</p>
+            </div>
+            <span class="head-badge">Text → MP3</span>
+          </header>
 
-        <div id="tts-result" class="result hidden">
-          <audio id="tts-audio" controls></audio>
-          <a id="tts-download" class="button" download="speech.mp3" href="#">Download MP3</a>
-        </div>
-      </section>
+          <div class="workspace">
+            <div class="card editor-card">
+              <div class="card-bar">
+                <span class="card-title"><span class="dot"></span> Script</span>
+                <span class="count"><span id="tts-count">0</span> / 5000</span>
+              </div>
 
-      <section id="panel-stt" class="panel" role="tabpanel" aria-labelledby="tab-stt" hidden>
-        <div class="row">
-          <label class="field grow">
-            <span>Audio or video file (MP3, WAV, M4A, OGG, WEBM, MP4...)</span>
-            <input id="stt-file" type="file" accept="audio/*,video/*" />
-          </label>
-          <label class="field">
-            <span>Spoken language</span>
-            <select id="stt-language">
-              <option value="auto" selected>Auto detect language</option>
-              <option value="en">English</option>
-              <option value="hi">Hindi</option>
-              <option value="es">Spanish</option>
-              <option value="fr">French</option>
-              <option value="de">German</option>
-              <option value="it">Italian</option>
-              <option value="pt">Portuguese</option>
-              <option value="ru">Russian</option>
-              <option value="ja">Japanese</option>
-              <option value="ko">Korean</option>
-              <option value="zh">Chinese</option>
-              <option value="ar">Arabic</option>
-              <option value="tr">Turkish</option>
-              <option value="id">Indonesian</option>
-              <option value="nl">Dutch</option>
-              <option value="pl">Polish</option>
-              <option value="uk">Ukrainian</option>
-              <option value="vi">Vietnamese</option>
-              <option value="th">Thai</option>
-              <option value="bn">Bengali</option>
-              <option value="ta">Tamil</option>
-              <option value="te">Telugu</option>
-              <option value="mr">Marathi</option>
-              <option value="gu">Gujarati</option>
-              <option value="ur">Urdu</option>
-              <option value="fa">Persian</option>
-              <option value="he">Hebrew</option>
-              <option value="sv">Swedish</option>
-              <option value="no">Norwegian</option>
-              <option value="da">Danish</option>
-              <option value="fi">Finnish</option>
-              <option value="cs">Czech</option>
-              <option value="el">Greek</option>
-              <option value="hu">Hungarian</option>
-              <option value="ro">Romanian</option>
-              <option value="ms">Malay</option>
-            </select>
-          </label>
-        </div>
+              <textarea id="tts-text" rows="8" maxlength="5000" placeholder="Type or paste text to convert into speech...">Hello! This is a free voice test. It speaks many languages with different voices.</textarea>
 
-        <div class="actions">
-          <button id="stt-run" class="primary">Transcribe</button>
-          <span id="stt-status" class="status">First run downloads the free Whisper models (about 0.7 GB for English and Hindi).</span>
-        </div>
+              <div class="tag-panel">
+                <span class="tag-label">Audio tags</span>
+                <p class="hint">Put a tag before the words to change. Try <code>[happy]</code> <code>[excited]</code> <code>[sad]</code> <code>[angry]</code> <code>[whisper]</code> <code>[thoughtful]</code> <code>[surprised]</code> <code>[curious]</code> <code>[sarcastic]</code> <code>[nervous]</code> <code>[confident]</code> <code>[playful]</code> <code>[tired]</code> <code>[crying]</code> <code>[proud]</code> <code>[laughs]</code> <code>[sighs]</code> <code>[exhales sharply]</code> <code>[short pause]</code> and more. <strong>Auto Add Audio Tags</strong> places them before the matching clause and adds <code>[short pause]</code> between sentences.</p>
+              </div>
 
-        <div id="stt-result" class="result hidden">
-          <div class="result-grid">
-            <label class="field grow">
-              <span>Text (TXT)</span>
-              <textarea id="stt-text" rows="8" readonly></textarea>
-            </label>
-            <label class="field grow">
-              <span>Subtitles (SRT)</span>
-              <textarea id="stt-srt" rows="8" readonly></textarea>
-            </label>
+              <div class="actions">
+                <button id="tts-run" class="primary" type="button">
+                  <span aria-hidden="true">▶</span> Generate MP3
+                </button>
+                <button id="tts-tag-btn" class="button" type="button">
+                  <span aria-hidden="true">✦</span> Auto Add Audio Tags
+                </button>
+              </div>
+
+              <div id="tts-result" class="result hidden">
+                <div class="result-head">
+                  <span class="card-title"><span class="dot accent"></span> Your audio</span>
+                  <a id="tts-download" class="button small" download="speech.mp3" href="#">Download MP3</a>
+                </div>
+                <audio id="tts-audio" controls></audio>
+              </div>
+            </div>
+
+            <aside class="card settings-card">
+              <h2>Voice settings</h2>
+
+              <label class="field">
+                <span>Engine</span>
+                <select id="tts-engine">
+                  <option value="auto" selected>Auto (Gemini if key is set, else Edge)</option>
+                  <option value="gemini">Gemini (real audio tags)</option>
+                  <option value="edge">Edge (free, no key)</option>
+                </select>
+                <small class="hint">Gemini needs a free GEMINI_API_KEY in .env.</small>
+              </label>
+
+              <label class="field">
+                <span>Voice</span>
+                <select id="tts-voice"></select>
+                <small id="tts-detect" class="hint"></small>
+              </label>
+
+              <div class="field-grid">
+                <label class="field">
+                  <span>Gender</span>
+                  <select id="tts-gender">
+                    <option value="any" selected>Any</option>
+                    <option value="female">Female</option>
+                    <option value="male">Male</option>
+                  </select>
+                </label>
+                <div class="field">
+                  <span>Speed <output id="tts-rate-label">0%</output></span>
+                  <input id="tts-rate" type="range" min="-50" max="100" step="5" value="0" />
+                </div>
+                <div class="field">
+                  <span>Pitch <output id="tts-pitch-label">0Hz</output></span>
+                  <input id="tts-pitch" type="range" min="-20" max="20" step="1" value="0" />
+                </div>
+              </div>
+
+              <div class="status-box">
+                <span class="status-label">Status</span>
+                <span id="tts-status" class="status">Loading voices...</span>
+              </div>
+            </aside>
           </div>
-          <div class="actions">
-            <button id="stt-copy-txt" class="button">Copy TXT</button>
-            <button id="stt-download-txt" class="button">Download .txt</button>
-            <button id="stt-download-srt" class="button">Download .srt</button>
-            <span id="stt-meta" class="status"></span>
-          </div>
-        </div>
-      </section>
+        </section>
 
-      <footer class="foot">
-        <span>TTS: Gemini (real audio tags, free key) or Microsoft Edge voices (no key)</span>
-        <span>STT: local Whisper model (free, no key)</span>
-      </footer>
-    </main>
+        <section id="panel-stt" class="panel" role="tabpanel" aria-labelledby="tab-stt" hidden>
+          <header class="panel-head">
+            <div>
+              <h1>Transcriber</h1>
+              <p class="sub">Turn audio or video into text and subtitles.</p>
+            </div>
+            <span class="head-badge">Audio → TXT / SRT</span>
+          </header>
+
+          <div class="workspace">
+            <div class="card editor-card">
+              <div class="card-bar">
+                <span class="card-title"><span class="dot"></span> Source file</span>
+              </div>
+
+              <div class="row">
+                <label class="field grow">
+                  <span>Audio or video file (MP3, WAV, M4A, OGG, WEBM, MP4...)</span>
+                  <input id="stt-file" type="file" accept="audio/*,video/*" />
+                </label>
+                <label class="field">
+                  <span>Spoken language</span>
+                  <select id="stt-language">
+                    <option value="auto" selected>Auto detect language</option>
+                    <option value="en">English</option>
+                    <option value="hi">Hindi</option>
+                    <option value="es">Spanish</option>
+                    <option value="fr">French</option>
+                    <option value="de">German</option>
+                    <option value="it">Italian</option>
+                    <option value="pt">Portuguese</option>
+                    <option value="ru">Russian</option>
+                    <option value="ja">Japanese</option>
+                    <option value="ko">Korean</option>
+                    <option value="zh">Chinese</option>
+                    <option value="ar">Arabic</option>
+                    <option value="tr">Turkish</option>
+                    <option value="id">Indonesian</option>
+                    <option value="nl">Dutch</option>
+                    <option value="pl">Polish</option>
+                    <option value="uk">Ukrainian</option>
+                    <option value="vi">Vietnamese</option>
+                    <option value="th">Thai</option>
+                    <option value="bn">Bengali</option>
+                    <option value="ta">Tamil</option>
+                    <option value="te">Telugu</option>
+                    <option value="mr">Marathi</option>
+                    <option value="gu">Gujarati</option>
+                    <option value="ur">Urdu</option>
+                    <option value="fa">Persian</option>
+                    <option value="he">Hebrew</option>
+                    <option value="sv">Swedish</option>
+                    <option value="no">Norwegian</option>
+                    <option value="da">Danish</option>
+                    <option value="fi">Finnish</option>
+                    <option value="cs">Czech</option>
+                    <option value="el">Greek</option>
+                    <option value="hu">Hungarian</option>
+                    <option value="ro">Romanian</option>
+                    <option value="ms">Malay</option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="actions">
+                <button id="stt-run" class="primary" type="button">
+                  <span aria-hidden="true">▶</span> Transcribe
+                </button>
+              </div>
+
+              <div class="status-box">
+                <span class="status-label">Status</span>
+                <span id="stt-status" class="status">First run downloads the free Whisper models (about 0.7 GB for English and Hindi).</span>
+              </div>
+            </div>
+
+            <div id="stt-result" class="card result-card hidden">
+              <div class="card-bar">
+                <span class="card-title"><span class="dot accent"></span> Transcript</span>
+                <div class="actions">
+                  <button id="stt-copy-txt" class="button small" type="button">Copy TXT</button>
+                  <button id="stt-download-txt" class="button small" type="button">Download .txt</button>
+                  <button id="stt-download-srt" class="button small" type="button">Download .srt</button>
+                </div>
+              </div>
+              <div class="result-grid">
+                <label class="field grow">
+                  <span>Text (TXT)</span>
+                  <textarea id="stt-text" rows="10" readonly></textarea>
+                </label>
+                <label class="field grow">
+                  <span>Subtitles (SRT)</span>
+                  <textarea id="stt-srt" rows="10" readonly></textarea>
+                </label>
+              </div>
+              <span id="stt-meta" class="status"></span>
+            </div>
+          </div>
+        </section>
+
+        <footer class="foot">
+          <span>Speak: Gemini (real audio tags, free key) or Microsoft Edge voices (no key)</span>
+          <span>Transcribe: local Whisper model (free, no key)</span>
+        </footer>
+      </main>
+    </div>
     <script type="module" src="/app.js"></script>
   </body>
 </html>
