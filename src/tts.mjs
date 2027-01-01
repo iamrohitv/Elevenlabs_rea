@@ -1,3 +1,5 @@
+import { spawn } from "node:child_process";
+import ffmpegPath from "ffmpeg-static";
 import { MsEdgeTTS, OUTPUT_FORMAT } from "msedge-tts";
 import { autoTagText, parseSegments, EXPRESSIONS } from "./tags.mjs";
 import { detectTextLanguage } from "./lang.mjs";
@@ -95,7 +97,7 @@ const mergeRuns = (segments) => {
   const runs = [];
   for (const segment of segments) {
     const last = runs.at(-1);
-    if (last && last.tag === segment.tag) {
+    if (last && last.tag === segment.tag && segment.tag !== "pause") {
       last.text = `${last.text} ${segment.text}`;
     } else {
       runs.push({ ...segment });
@@ -103,6 +105,111 @@ const mergeRuns = (segments) => {
   }
   return runs;
 };
+
+const PCM_RATE = 24000;
+const PCM_BYTES = 2;
+const TAG_GAP_MS = 120;
+const TRIM_THRESHOLD = 250;
+
+/** Run ffmpeg with a buffer on stdin and return the buffer from stdout. */
+function runFfmpeg(args, input) {
+  return new Promise((resolvePromise, reject) => {
+    if (!ffmpegPath) {
+      reject(new Error("ffmpeg binary is not available."));
+      return;
+    }
+    const ff = spawn(ffmpegPath, args, { stdio: ["pipe", "pipe", "pipe"] });
+    const chunks = [];
+    let stderr = "";
+    ff.stdout.on("data", (chunk) => chunks.push(chunk));
+    ff.stderr.on("data", (chunk) => {
+      stderr += chunk.toString();
+    });
+    ff.on("error", reject);
+    ff.on("close", (code) => {
+      if (code !== 0) {
+        reject(new Error(`ffmpeg failed: ${stderr.trim() || `exit ${code}`}`));
+        return;
+      }
+      resolvePromise(Buffer.concat(chunks));
+    });
+    ff.stdin.on("error", () => {});
+    ff.stdin.end(input);
+  });
+}
+
+/** Decode a 24 kHz mono MP3 part to signed 16-bit PCM samples. */
+const decodeMp3 = (mp3) =>
+  runFfmpeg(
+    [
+      "-hide_banner",
+      "-loglevel",
+      "error",
+      "-f",
+      "mp3",
+      "-i",
+      "pipe:0",
+      "-f",
+      "s16le",
+      "-ac",
+      "1",
+      "-ar",
+      String(PCM_RATE),
+      "pipe:1",
+    ],
+    mp3,
+  );
+
+/** Encode signed 16-bit PCM samples to MP3 (24 kHz mono 96 kbps). */
+const encodeMp3 = (pcm) =>
+  runFfmpeg(
+    [
+      "-hide_banner",
+      "-loglevel",
+      "error",
+      "-f",
+      "s16le",
+      "-ar",
+      String(PCM_RATE),
+      "-ac",
+      "1",
+      "-i",
+      "pipe:0",
+      "-c:a",
+      "libmp3lame",
+      "-b:a",
+      "96k",
+      "-ar",
+      String(PCM_RATE),
+      "-ac",
+      "1",
+      "-write_xing",
+      "0",
+      "-id3v2_version",
+      "0",
+      "-f",
+      "mp3",
+      "pipe:1",
+    ],
+    pcm,
+  );
+
+/** Silent PCM samples for a length in milliseconds. */
+const pcmSilence = (ms) => Buffer.alloc(Math.round((Math.max(0, ms) * PCM_RATE * PCM_BYTES) / 1000));
+
+/** Remove Edge's long leading/trailing silence from one PCM part, keeping a tiny pad. */
+function trimPcmSilence(pcm) {
+  const total = Math.floor(pcm.length / PCM_BYTES) * PCM_BYTES;
+  if (total === 0) return pcm;
+  let start = 0;
+  while (start < total && Math.abs(pcm.readInt16LE(start)) <= TRIM_THRESHOLD) start += PCM_BYTES;
+  let end = total;
+  while (end > start && Math.abs(pcm.readInt16LE(end - PCM_BYTES)) <= TRIM_THRESHOLD) end -= PCM_BYTES;
+  if (start >= end) return Buffer.alloc(0);
+  const keepStart = Math.max(0, start - 20 * 24 * PCM_BYTES); // 20 ms before speech
+  const keepEnd = Math.min(total, end + 50 * 24 * PCM_BYTES); // 50 ms after speech
+  return pcm.subarray(keepStart, keepEnd);
+}
 
 /**
  * List the free Microsoft Edge Read Aloud voices (name, locale, gender).
@@ -216,6 +323,10 @@ export async function synthesize(text, options = {}) {
   const parts = [];
   try {
     for (const run of runs) {
+      if (run.tag === "pause") {
+        parts.push({ run, mp3: null });
+        continue;
+      }
       const expression = EXPRESSIONS[run.tag] ?? EXPRESSIONS.neutral;
       const { audioStream } = tts.toStream(escapeXml(run.text), {
         rate: addRelative(base.rate, expression.rate, "%"),
@@ -226,13 +337,38 @@ export async function synthesize(text, options = {}) {
       for await (const chunk of audioStream) {
         chunks.push(Buffer.from(chunk));
       }
-      if (chunks.length > 0) parts.push(Buffer.concat(chunks));
+      parts.push({ run, mp3: chunks.length > 0 ? Buffer.concat(chunks) : null });
     }
   } finally {
     tts.close();
   }
 
-  const audio = Buffer.concat(parts);
+  const hasPause = runs.some((run) => run.tag === "pause");
+  // Single speech run: return the Edge MP3 as-is.
+  if (runs.length === 1 && !hasPause && parts[0]?.mp3) return parts[0].mp3;
+
+  // Tagged audio: join trimmed PCM parts with short natural gaps, then encode once.
+  const pcmParts = [pcmSilence(80)];
+  let lastWasSpeech = false;
+  for (const part of parts) {
+    if (!part.mp3) {
+      if (part.run.tag === "pause") {
+        pcmParts.push(pcmSilence(part.run.pauseMs || 350));
+        lastWasSpeech = false;
+      }
+      continue;
+    }
+    const pcm = trimPcmSilence(await decodeMp3(part.mp3));
+    if (pcm.length === 0) continue;
+    if (lastWasSpeech) pcmParts.push(pcmSilence(TAG_GAP_MS));
+    pcmParts.push(pcm);
+    lastWasSpeech = true;
+  }
+  if (pcmParts.length === 0) {
+    throw new Error("The speech service returned empty audio.");
+  }
+  pcmParts.push(pcmSilence(80));
+  const audio = await encodeMp3(Buffer.concat(pcmParts));
   if (audio.length === 0) {
     throw new Error("The speech service returned empty audio.");
   }
