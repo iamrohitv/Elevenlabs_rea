@@ -59,3 +59,4 @@ Format: `YYYY-MM-DD HH:MM IST` — followed by the conventional commit summary.
 | 09:06 | `docs` | Update UI hint, API, architecture, README and work log for narrative auto-tag placement and new tags. |
 | 09:56 | `feat` | TTS: add Gemini TTS engine (`gemini-3.8-flash-tts`) with free `GEMINI_API_KEY`: tags become real style prompts and inline vocal tags (`<exhales>`, `<laugh>`, `<short pause>`), 30 voices, WAV to MP3, engine switch in API/CLI/UI, Edge fallback when no key; `.env.example` and `.env` git-ignore. |
 | 09:56 | `docs` | Update README, API, architecture and work log for the Gemini TTS engine and `.env` setup. |
+| 10:10 | `test` | Verify real Gemini TTS call (`gemini-3.8-flash-tts`): Hindi auto-tag example returns 200 `audio/mpeg`, 408,096 bytes, 34.0 s, `x-engine: gemini`, `x-voice: Kore`, `x-tags: short pause,thoughtful,whisper,exhales sharply,surprised`. Moved the key from tracked `.env.example` to git-ignored `.env`. |
